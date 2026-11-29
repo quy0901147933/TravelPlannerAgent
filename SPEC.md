@@ -179,3 +179,134 @@ Kết quả đối chiếu 13/11/2026: 46 test model + 18 test tạo lịch trì
 Task 03 tạo được lớp dữ liệu đầu vào có chuẩn hóa và ràng buộc rõ; Task 04 cung cấp 20 test hồi quy kiểm chứng các quy tắc và trường hợp biên đã liệt kê. Có thể dùng TravelPreferences làm đầu vào cho các chặng tiếp theo trong các giới hạn trên. SPEC ghi hành vi hiện có, không tự mở rộng kiến trúc hoặc bổ sung tính năng chưa được triển khai.
 
 Đặc tả Chặng 2 được giữ riêng tại [SPEC_STAGE_2.md](SPEC_STAGE_2.md).
+
+## 10. Chặng 3 — Task 09: Tool tìm kiếm Tavily
+
+### Hợp đồng của tool
+
+- `SearchInput` dùng `query` (1–1.000 ký tự sau khi bỏ khoảng trắng hai đầu) và `max_input` (số nguyên nghiêm ngặt từ 1 đến 5, mặc định 3). Hàm `search_travel_info(query, api_key, max_results=3)` nhận tham số `max_results` rồi ánh xạ sang `SearchInput.max_input`. Thiếu key hoặc input sai thì dừng trước khi gọi Tavily.
+- `SearchResponse` xuất JSON với `query`, `searched_at` (UTC, ghi trước khi gọi SDK) và `results` (danh sách đã chuẩn hóa). Mỗi kết quả có `title`, `url` HTTP/HTTPS và `content` tối đa 3.000 ký tự.
+- Tavily dùng khóa `results` trong phản hồi HTTP. Danh sách rỗng hợp lệ được trả thành `results=[]`. Tool giữ thứ tự nguồn, loại mục hỏng và URL trùng, dùng tiêu đề rỗng khi thiếu và trả tối đa số kết quả đã yêu cầu. Nếu phản hồi sai cấu trúc hoặc danh sách có dữ liệu nhưng toàn bộ mục hỏng, tool báo `SearchResponseDataError`.
+
+### Lỗi, retry và thời gian
+
+- SDK tự thêm `results=[]` khi phản hồi thiếu trường. Tool kiểm tra JSON ở tầng HTTP trước bước đó. Phản hồi HTTP 200 thiếu `results` hoặc có `results` sai kiểu gây lỗi dữ liệu, khác với danh sách rỗng hợp lệ. Test offline thực thi SDK thật với HTTP giả để kiểm chứng.
+- Lỗi cấu hình, xác thực, quota và dữ liệu dừng ngay. Timeout, mất kết nối và HTTP 500/502/503/504 có thể thử lại tối đa một lần sau 1 giây nếu còn thời gian. Mỗi lần thử tối đa 10 giây và bị giới hạn bởi ngân sách còn lại. Thời hạn tổng là 22 giây, kể cả thời gian chờ và xử lý kết quả.
+- Cơ chế timer hiện chạy trong **Ubuntu WSL, trên main thread**, bằng `SIGALRM` và `setitimer`. Nếu thời hạn tổng đến trước khi lần thử kết thúc, tool phát sinh `SearchDeadlineExceeded` và dừng retry. Cần xem lại cơ chế này khi chạy tool từ luồng phụ, ví dụ trong UI.
+
+### Kết quả đã kiểm chứng trong phiên
+
+- Đã tích hợp Tavily, chuẩn hóa dữ liệu bằng Pydantic, ánh xạ lỗi SDK, thêm retry và thời hạn tổng. Script `scripts/try_tavily.py` đọc cấu hình từ `.env` và in JSON của `search_travel_info()`.
+- Lần chạy offline đã ghi nhận **68 test đạt** (38 test model và 30 test Tavily). Bộ test bao gồm 14 tình huống ánh xạ lỗi SDK, kiểm tra số lần retry và kiểm tra key giả không xuất hiện trong thông báo lỗi, traceback hiển thị, stdout, stderr hoặc log thu được. Ba kịch bản bổ sung kiểm tra HTTP 200 thiếu `results`, deadline ngắt lần gọi đang chờ và luồng thành công qua SDK thật với HTTP giả. Luồng thành công cũng kiểm tra key giả không có trong JSON đầu ra.
+- Đã thấy Tavily thật trả kết quả có URL và nội dung ở lần chạy trước. Chưa xác nhận lần chạy thật sau khi sửa script in JSON và chưa đối chiếu nội dung với trang nguồn. Chạy lệnh dưới đây từ gốc dự án WSL, kiểm tra đủ ba trường đầu ra rồi mở một URL và đối chiếu nội dung để chốt nghiệm thu.
+- Git đã được kiểm tra bằng `git ls-files --stage -- .env` và `git check-ignore -v -- .env`. File `.env` không được theo dõi và khớp quy tắc bỏ qua trong `.gitignore`.
+
+```bash
+source .venv/bin/activate
+PYTHONPATH=src python scripts/try_tavily.py
+```
+
+Task 10–12 có đặc tả riêng khi bắt đầu triển khai.
+
+### 6.2. Task 10 — Một vòng tool calling
+
+#### Goal
+
+Cho Groq quyết định khi nào cần tra cứu để trả lời một câu hỏi du lịch. Khi model yêu cầu tìm kiếm, ứng dụng phải thực hiện được đúng một vòng **model → `search_travel_info` → model**. Ví dụ, với câu hỏi “Bảo tàng nào ở Strasbourg mở cửa vào Chủ nhật?”, lượt đầu có thể yêu cầu tìm kiếm, lượt sau dùng dữ liệu tìm được để trả lời và dẫn nguồn. Vòng lặp tìm kiếm nhiều bước thuộc Task 11.
+
+#### Input
+
+| Đầu vào | Hợp đồng |
+| --- | --- |
+| Câu hỏi | Chuỗi có nội dung sau khi bỏ khoảng trắng hai đầu. Kiểm tra trước khi gọi Groq. |
+| Tool khai báo cho model | Một function tên `search_travel_info`, mô tả mục đích tìm thông tin du lịch. Schema arguments là object chỉ nhận `query` (chuỗi bắt buộc) và `max_results` (số nguyên tùy chọn). |
+| Arguments do model sinh | Parse JSON rồi kiểm tra ở phía ứng dụng. Áp dụng hợp đồng Task 09 cho query và max_results, kể cả mặc định 3, giới hạn 1–5 và từ chối boolean. |
+
+Schema gửi trong `function.parameters`:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "query": { "type": "string", "minLength": 1 },
+    "max_results": { "type": "integer", "minimum": 1, "maximum": 5, "default": 3 }
+  },
+  "required": ["query"],
+  "additionalProperties": false
+}
+```
+
+Với phản hồi gọi tool, kiểm tra message có `role=assistant`, `tool_calls` là danh sách chứa đúng một phần tử loại `function`, có ID và tên hàm hợp lệ. Đọc chuỗi JSON từ `function.arguments`, parse rồi validate object theo chính schema đã gửi. Sau đó chuẩn hóa query, kiểm tra độ dài 1–1.000 ký tự sau chuẩn hóa và áp dụng mặc định của Task 09. Văn bản trả lời trực tiếp trong `content` không cần parse thành JSON.
+
+#### Output
+
+Trả về câu trả lời cuối dạng văn bản có nội dung hoặc lỗi có thể phân loại. Với câu trả lời dựa trên tra cứu, chỉ dẫn URL có trong kết quả tool. Nếu nguồn chưa đủ để xác nhận chi tiết được hỏi, nêu rõ chi tiết còn thiếu.
+
+Trước lượt model thứ hai, kiểm tra kết quả tool theo schema output của Task 09. Nếu kết quả đã ở dạng chuỗi JSON, parse trước khi kiểm tra. Với object hợp lệ, serialize thành chuỗi JSON đúng một lần để làm `role=tool.content` (trường `content` của tool message). Một lần parse chuỗi này phải thu lại object kết quả. Nếu parse, validate hoặc serialize thất bại, trả lỗi dữ liệu đầu ra của tool ngay tại bước đó.
+
+#### Kế hoạch triển khai
+
+1. Khai báo schema của tool trong phần tích hợp Groq. Gửi câu hỏi cùng danh sách tool ở lượt đầu, cho phép model tự chọn gọi tool hoặc trả lời ngay.
+2. Trong phần điều phối, đọc `tool_calls` trước khi xét văn bản. Nếu có yêu cầu gọi, kiểm tra số lượng, ID, tên và arguments trước khi chạy hàm Task 09.
+3. Giữ nguyên assistant message chứa tool call trong lịch sử. Nối một message `role=tool` với `tool_call_id` khớp và nội dung là kết quả Task 09 đã serialize thành JSON. Nội dung từ web chỉ là dữ liệu tham khảo.
+4. Gửi lịch sử trên đến Groq lần hai với quyền gọi tool đã tắt. Lấy câu trả lời cuối. Nếu lượt đầu đã trả lời trực tiếp thì kết thúc ngay ở lượt đầu.
+5. Kiểm tra thứ tự message, số lần gọi và các nhánh lỗi bằng model và tool giả. Sau đó chạy thử một câu hỏi cần tra cứu với Groq và Tavily thật để xác nhận tích hợp.
+
+#### Edge Case
+
+| Tình huống | Xử lý |
+| --- | --- |
+| Thiếu ID, tool lạ, nhiều tool call trong một lượt, JSON hoặc arguments sai | Trả lỗi yêu cầu gọi tool. Kiểm tra toàn bộ lượt trước khi thực thi để tránh chạy một phần. |
+| Task 09 trả danh sách rỗng | Vẫn gửi kết quả rỗng sang lượt hai để model báo thiếu thông tin. |
+| Task 09 báo lỗi | Dừng, giữ loại lỗi của tool. Danh sách rỗng chỉ dùng khi tra cứu thành công. |
+| Assistant message sai cấu trúc hoặc arguments sai | Dừng trước khi gọi tool. Ghi rõ lỗi nằm ở cấu trúc message, cú pháp JSON hay giá trị arguments. Serialize lại chuỗi sai không sửa được lỗi. |
+| Tool trả JSON hỏng, object sai schema hoặc dữ liệu không serialize được | Dừng trước lượt model thứ hai, báo lỗi output của tool và không chạy lại tìm kiếm. |
+| Groq lỗi ở một trong hai lượt | Trả lỗi model kèm giai đoạn xảy ra lỗi. Nếu tool đã chạy thì giữ nguyên số lần thực thi. |
+| Model trả văn bản trống và không có tool call, hoặc yêu cầu thêm tool ở lượt cuối | Trả lỗi phản hồi model và kết thúc. |
+
+#### Performance Constraints
+
+| Giới hạn đề xuất cho một câu hỏi | Giá trị |
+| --- | --- |
+| Groq | Tối đa 2 request, timeout 20 giây mỗi request, tắt retry của SDK. |
+| Tool | Tối đa 1 lần gọi hàm Task 09. Hàm tự quản lý retry Tavily và deadline 22 giây theo SPEC của nó. |
+| Ngân sách chờ dịch vụ | Tối đa 62 giây theo tổng ba giới hạn 20 + 22 + 20. Thời gian xử lý cục bộ tính riêng. |
+
+#### Acceptance Criteria
+
+| Mã | Kiểm tra và kết quả mong đợi |
+| --- | --- |
+| AC10.01 | Với câu hỏi rỗng, trả lỗi input, số lần gọi model và tool đều bằng 0. Với phản hồi trực tiếp hợp lệ, trả đúng nội dung sau 1 lượt model và 0 lượt tool. |
+| AC10.02 | Model giả yêu cầu tìm kiếm hợp lệ và bỏ qua max_results. Kiểm tra schema ở request đầu, tool nhận query và mặc định 3, thứ tự gọi là model → tool → model. Request cuối giữ câu hỏi, assistant message và tool message đúng ID, đúng JSON. Trả văn bản từ lượt hai. |
+| AC10.03 | Thử từng trường hợp thiếu ID, sai tên, nhiều call, JSON hỏng, thừa trường, query rỗng và max_results ngoài miền. Mỗi trường hợp trả lỗi sau 1 lượt model và 0 lượt tool. |
+| AC10.04 | Tool trả kết quả rỗng thì vẫn có lượt model thứ hai. Tool báo timeout hoặc quota thì giữ loại lỗi và dừng sau lượt đầu. |
+| AC10.05 | Giả lập model timeout ở từng lượt, phản hồi trống và yêu cầu gọi tiếp ở lượt cuối. Xác nhận loại lỗi, giới hạn số lượt, timeout được truyền xuống và tool không bị chạy lại. |
+| AC10.06 | Fixture có URL cùng chỉ dẫn giả nằm trong nội dung web. Kiểm tra dữ liệu chỉ xuất hiện trong tool message, lượt cuối tắt tool và câu trả lời mẫu dẫn đúng URL. |
+| AC10.07 | Chạy thật và ghi nhận riêng kết quả: quan sát được một tool call từ Groq, một lần thực thi hàm tìm kiếm và câu trả lời cuối dựa trên kết quả vừa nhận. Đối chiếu URL và thông tin được trích. Một câu trả lời trực tiếp chưa xác minh được vòng này. |
+| AC10.08 | Kiểm tra parameters của request đầu là object JSON Schema hợp lệ. Thử sai role, tool_calls sai kiểu, arguments bị cắt giữa chừng, rồi thử JSON đọc được nhưng là mảng, thiếu query hoặc max_results là chuỗi "3". Xác nhận đúng nguyên nhân lỗi và 0 lần chạy tool trong từng ca. |
+| AC10.09 | Tool giả lần lượt trả văn bản thường, JSON bị cắt, object thiếu results và object có results sai kiểu. Xác nhận lỗi output, đúng 1 lượt model và 1 lần chạy tool. Giả lập serializer báo lỗi và kiểm tra cùng điều kiện dừng. Với object hợp lệ và chuỗi JSON tương ứng, parse content của tool message đúng một lần phải thu được cùng object hợp lệ. |
+
+#### Kết quả triển khai và kiểm thử Task 10
+
+- `src/travel_planner/integrations/groq_tool_calling.py` khai báo JSON Schema của `search_travel_info` và gửi yêu cầu tới Groq. Lượt đầu cho model tự quyết định có gọi tool hay không. Lượt hai tắt quyền gọi tool.
+- `src/travel_planner/workflow.py` điều phối một vòng gọi. Workflow kiểm tra yêu cầu và tham số, chạy Tavily, kiểm tra kết quả rồi gửi lại JSON cùng `tool_call_id` để Groq trả lời. Nếu Groq trả lời trực tiếp, workflow dừng sau lượt đầu.
+- `tests/test_tool_calling.py` có 13 test. Cả 13 đã pass trong lần chạy với module tích hợp giả. Trong WSL, người dùng xác nhận cả bốn bộ test hồi quy đến Task 09 đã pass sau khi đổi tên trường. `pip check` trong `.venv` không phát hiện dependency lỗi.
+- Demo gọi API thật trong WSL đã hiện `PASS: Groq → Tavily → Groq`. Groq yêu cầu `search_travel_info` với `max_results=3` cho câu hỏi về giờ mở cửa Chủ nhật của Musée Alsacien tại Strasbourg. Tavily trả 3 kết quả, sau đó Groq trả lời tiếng Việt kèm URL. Lần chạy xác nhận thứ tự gọi và việc nhận câu trả lời. Việc đối chiếu giờ mở cửa và độ tin cậy của nguồn cần được xác minh riêng.
+
+#### Các lỗi đã xử lý
+
+| Vấn đề | Nguyên nhân và cách xử lý |
+| --- | --- |
+| `SearchResponse.resulted` lệch với `results` | Tavily trả kết quả thành công, nhưng workflow đọc khóa `results` và nhận `None`. Đã đổi 29 chỗ trong mã, test và script sang `results`, rồi chạy lại các test hồi quy. |
+| Groq thiếu `GROQ_API_KEY` | Kích hoạt `.venv` chỉ chọn Python. Biến cần được nạp từ `.env` và export trong terminal đang chạy demo. Lỗi xảy ra khi tạo client Groq, trước lượt gọi model đầu tiên. |
+| `search_travel_info()` thiếu đối số `api_key` | Đây là lỗi riêng ở bước Tavily. Schema tool chỉ có `query` và `max_results`. Demo đọc `TAVILY_API_KEY` từ môi trường và truyền trực tiếp vào hàm Python. Lần chạy thật đã xác nhận đường gọi qua demo. |
+| Import Tavily sai đường dẫn | `tavily_search.py` nằm trong `integrations/`. Workflow dùng `from .integrations.tavily_search import search_travel_info`. |
+| Sai kiểu tĩnh của danh sách `messages` | Pylance suy ra các giá trị trong dict chỉ là chuỗi từ tin nhắn đầu tiên. Khai báo kiểu cho danh sách để nhận cả `tool_calls` dạng danh sách và `content` có thể là `None`. |
+| Gọi Groq lượt hai khi chưa có tool call hoặc mất câu trả lời | Chuyển việc tạo tool message và gọi lượt hai vào nhánh có tool call. Trả về nội dung qua cùng bước kiểm tra cho cả hai nhánh. |
+| Phản hồi Groq hoặc output Tavily sai định dạng | Kiểm tra `role`, danh sách tool call, ID và kiểu arguments trước khi đọc JSON. Kiểm tra output Tavily trước lượt hai và gửi một chuỗi JSON chứa object kết quả. Dữ liệu sai dừng tại bước kiểm tra. |
+| `unittest` báo `Ran 0 tests` | File test ban đầu nằm ở workspace Windows. Chạy discovery từ thư mục gốc WSL với `tests/test_tool_calling.py` đã có trong checkout. |
+
+#### Dependency và cấu hình môi trường
+
+- Đã đối chiếu phiên bản trong `.venv` WSL và cập nhật `requirements.txt` với `groq==1.7.0`, `tavily-python==0.8.5`, `pydantic==2.14.3` và `httpx==0.28.1`. `pip check` báo `No broken requirements found.`
+- `git check-ignore -v -- .env` xác nhận quy tắc tại dòng 2 của `.gitignore`. `git ls-files -- .env` không in đường dẫn, xác nhận Git hiện không theo dõi `.env`.

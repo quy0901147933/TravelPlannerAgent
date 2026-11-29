@@ -1,6 +1,7 @@
 from datetime import date, timedelta, time
-from pydantic import BaseModel , Field , field_validator , model_validator
+from pydantic import BaseModel , Field , field_validator , model_validator , HttpUrl , AwareDatetime
 from typing import Literal
+from datetime import timezone , datetime
 
 
 class TravelPreferences(BaseModel):
@@ -68,7 +69,61 @@ class Itinerary(BaseModel):
         ),
         0.0,
     )
-        
+class SearchInput(BaseModel):
+    query: str = Field(strict=True , min_length=1 , max_length=1000)
+    max_input: int = Field(default=3 , strict=True , ge=1 , le=5)
+
+    @field_validator("query" , mode="before")
+    @classmethod
+    def strip_query(cls , value: object) -> object:
+        if isinstance(value , str):
+            return value.strip()
+        return value
+
+class SearchResult(BaseModel):
+    title: str = Field(default="", strict=True)
+    url: HttpUrl
+    content: str = Field(
+        strict=True,
+        min_length=1,
+        max_length=3000,
+    )
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def strip_content(cls, value: object) -> object:
+        if isinstance(value , str):
+            return value.strip()
+        return value
+
+class SearchResponse(BaseModel):
+    query: str = Field(
+        strict=True,
+        min_length=1,
+        max_length=1000,
+    )
+    searched_at: AwareDatetime
+    results: list[SearchResult] = Field(max_length=5)
+
+    @field_validator("searched_at")
+    @classmethod
+    def convert_to_utc(cls , value: AwareDatetime) -> AwareDatetime:
+        return value.astimezone(timezone.utc)
+
+if __name__ == '__main__':
+    search_input = SearchInput(query = "   Strasbourg museums    ")
+    result = SearchResult(
+        title="Visitor information",
+        url=HttpUrl("https://example.org/visitor-information"),
+        content="Example content for testing.",
+    )
+
+    response = SearchResponse(
+        query=search_input.query,
+        searched_at=datetime.now(timezone.utc),
+        results=[result],
+    )
+    print(response.model_dump_json(indent=2))
 
 
 
