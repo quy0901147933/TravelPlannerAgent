@@ -58,10 +58,19 @@ def answer_travel_question_multistep(client, question: str) -> str:
         raise ValueError("Question must not be empty.")
 
     messages = [{"role": "user", "content": question}]
-    max_searches = 2
+    return run_search_loop(client, messages, max_searches=2)
+
+
+def run_search_loop(
+    client, messages, *, max_searches: int,
+    send_turn=None, format_search_result=None,
+) -> str:
+    """Run Groq turns with up to the given number of Tavily searches."""
+    send_turn = send_turn or send_groq_turn
+    format_search_result = format_search_result or serialize_search_result
     for searches_completed in range(max_searches + 1):
         allow_tool = searches_completed < max_searches
-        reply = send_groq_turn(client, messages, allow_tool=allow_tool)
+        reply = send_turn(client, messages, allow_tool=allow_tool)
         if reply.role != "assistant":
             raise ValueError("Groq returned an invalid message role.")
         if reply.tool_calls is not None and not isinstance(reply.tool_calls, list):
@@ -74,7 +83,7 @@ def answer_travel_question_multistep(client, question: str) -> str:
             raise ValueError("Groq requested another tool call.")
 
         tool_call, arguments = parse_search_tool_call(reply.tool_calls)
-        tool_content = serialize_search_result(search_travel_info(**arguments))
+        tool_content = format_search_result(search_travel_info(**arguments))
         messages.extend([
             {
                 "role": "assistant",

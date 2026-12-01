@@ -16,7 +16,7 @@ SEARCH_TRAVEL_TOOL = {
 }
 
 
-def send_groq_turn(client, messages, *, allow_tool: bool):
+def send_groq_turn(client, messages, *, allow_tool: bool, final_system_prompt=None):
     tool_options = {}
     if allow_tool:
         tool_options = {"tools": [SEARCH_TRAVEL_TOOL], "tool_choice": "auto"}
@@ -24,7 +24,7 @@ def send_groq_turn(client, messages, *, allow_tool: bool):
         messages = [
             {
                 "role": "system",
-                "content": (
+                "content": final_system_prompt or (
                     "Give the final answer now. Use the available search results and "
                     "cite their sources where relevant. If evidence is insufficient, "
                     "say what could not be verified. Do not call tools."
