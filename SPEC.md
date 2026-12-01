@@ -580,3 +580,113 @@ Chạy offline trên Windows với Python 3.12.4. Trong PowerShell, đặt `$env
 | `python -B -m unittest discover -s tests` | 21/21 | 0,020 giây |
 
 Cả hai lệnh thoát với mã 0. Mốc trước Task 12 là 19/19 test trong 0,027 giây.
+
+### 6.5. Task 13 — Research theo phương án A
+
+**Mục tiêu.** Thêm `research_trip(client, preferences: TravelPreferences, *, max_searches: int = 2) -> ResearchResult` để tìm chỗ ở, điểm tham quan và địa điểm ăn uống. Tái sử dụng dữ liệu chuyến đi hiện có gồm điểm đến, ngày, thời lượng, số khách, ngân sách và sở thích khi có. Đầu ra luôn có `stays`, `attractions`, `dining`. Mỗi ứng viên được giữ phải có tên và nguồn. Nhóm rỗng có lý do.
+
+**Các bước triển khai**
+
+1. Chạy test Task 10–12 và toàn bộ suite để lấy baseline. Ghi số lượt API, timeout, retry và hành vi kết thúc của luồng cũ.
+2. Chỉ tách phần quản lý lượt, gọi tool và ghép lịch sử nếu làm được mà không thêm nhánh Research vào workflow cũ. Giữ prompt Research, xử lý nguồn và JSON trong module Research. Nếu cần, thêm `final_system_prompt` tùy chọn cho `send_groq_turn()` với mặc định giữ hành vi cũ và đưa tên model vào `TOOL_MODEL` mặc định `openai/gpt-oss-20b`. Kiểm tra test cũ trước khi thêm Research. Khi có refactor, để phần đó trong commit riêng để có thể hoàn tác Research độc lập.
+3. Định nghĩa `PriceInfo`, schema ứng viên và `ResearchResult`. Lưu khu vực, nguồn, thời điểm tra cứu, giá hoặc khoảng giá, tiền tệ, đơn vị và điều kiện áp dụng nếu có. Với chỗ ở, lưu kỳ ở, số khách, loại phòng, sức chứa, số phòng trong báo giá và phí đã gồm hoặc chưa gồm nếu nguồn nêu.
+4. Kiểm tra đầu vào và chỉ chấp nhận ngân sách tìm kiếm nguyên từ 0 đến 2. Với `max_searches=0`, Python trả ngay cả ba danh sách rỗng kèm lý do hết ngân sách, với **0 Groq và 0 Tavily**. Khi còn ngân sách, Groq dùng kết quả đầu để chọn truy vấn tiếp theo, ưu tiên nhóm còn thiếu. Giữ `max_results` mặc định 3, tối đa 5.
+5. Gắn `source_id` vào từng kết quả Tavily trong tool message. Python lưu bảng tra cứu mã nguồn, URL, thời điểm và nội dung. Yêu cầu Groq trả JSON ngay ở lượt kết thúc, kể cả khi kết thúc sớm. Dùng system prompt, chấp nhận JSON thuần hoặc một Markdown fence bao trọn JSON, rồi kiểm tra bằng Pydantic. Python gắn URL và thời điểm từ bảng nguồn.
+6. Kiểm tra giá và xử lý lỗi theo phạm vi. JSON hoặc cấu trúc gốc sai thì báo lỗi. Ứng viên thiếu tên hoặc mã nguồn sai bị loại riêng, kèm lý do. Ứng viên có nguồn nhưng thiếu căn cứ, tiền tệ hoặc đơn vị giá vẫn được giữ với giá `unverified`. Chỉ gắn `exact_trip_match` khi nguồn xác nhận **chính mức giá đó** cho đúng kỳ lưu trú và số khách hoặc cấu hình phòng tương ứng. Giá “từ” giữ `from_price`. Giá ước tính phải có căn cứ. Báo giá khác nhau giữ nguồn và điều kiện riêng. Khi thiếu nhóm, trả phần hợp lệ. Timeout, phản hồi tool sai và `tool_use_failed` dùng cơ chế báo lỗi hiện có.
+
+**Hiệu năng.** Với ngân sách 1 hoặc 2, tối đa tương ứng 2 hoặc 3 lượt Groq và 1 hoặc 2 lượt Tavily. Không gọi thêm Groq để sửa JSON. Dùng mã nguồn ngắn và kiểm tra tại chỗ bằng Python. Đo riêng luồng cũ trước và sau trên cùng kịch bản, chốt ngưỡng hồi quy từ baseline và ghi p50/p95, token cùng số lượt API. Đo Research riêng.
+
+**File triển khai.** `src/travel_planner/models.py` cung cấp đầu vào `TravelPreferences` trong repo WSL. Schema riêng của Research nằm trong `src/travel_planner/research_models.py`. Prompt nằm trong `src/travel_planner/prompts/research.py`. Entry point và kiểm tra nguồn nằm trong `src/travel_planner/agents/research.py`. Test nằm trong `tests/test_research.py`. Research tái sử dụng vòng lặp từ `workflow.py` và adapter từ `integrations/groq_tool_calling.py`.
+
+**Tiêu chí nghiệm thu**
+
+- **AC01.** Test Task 10–12 và toàn bộ suite pass. Chữ ký, kiểu trả về, cách báo lỗi, số lượt gọi và tham số API của caller cũ giữ đúng baseline.
+- **AC02.** Fixture đủ dữ liệu trả ứng viên có nguồn cho cả ba nhóm. Fixture thiếu dữ liệu trả phần hợp lệ kèm lý do. Trên chuyến mẫu dùng API thật, ghi tỷ lệ chuyến có ít nhất một ứng viên có nguồn cho từng nhóm và tỷ lệ có đủ cả ba nhóm sau tối đa hai lượt Tavily.
+- **AC03.** Test mã nguồn sai, trích dẫn sai, giá thiếu đơn vị, giá “từ”, báo giá sai ngày hoặc sai số khách và trường hợp nguồn xác nhận đúng giá cho chuyến đi.
+- **AC04.** Test **0 Groq / 0 Tavily** khi ngân sách bằng 0, cùng các luồng **1/0**, **2/1**, **3/2**. Xác nhận tool bị tắt khi hết ngân sách.
+- **AC05.** Phân biệt JSON lỗi, ứng viên lỗi, giá chưa xác minh, tìm kiếm rỗng, timeout và `tool_use_failed`.
+- **AC06.** Luồng cũ đạt ngưỡng hồi quy đã chốt. Research có số liệu riêng và tuân thủ giới hạn lượt.
+- **AC07.** Nếu có refactor vòng lặp, commit đó tự vượt qua test cũ. Phần Research có thể hoàn tác độc lập.
+
+
+#### Baseline trước khi triển khai Task 13
+
+Chạy trên workspace Windows với Python 3.12.4 và `PYTHONPATH=src`. Các lượt gọi trong test dùng mock.
+
+| Lệnh | Kết quả | Thời gian test |
+| --- | --- | --- |
+| `python -B -m unittest discover -s tests -p test_tool_calling.py` | 13/13 | 0,014 s |
+| `python -B -m unittest discover -s tests -p test_agent_loop.py` | 8/8 | 0,011 s |
+| `python -B -m unittest discover -s tests -p "test*.py"` | 21/21 | 0,026 s |
+
+| Luồng thành công | Groq | Tavily |
+| --- | ---: | ---: |
+| Trả lời trực tiếp, cả hai entry point | 1 | 0 |
+| Dùng một lượt tìm kiếm, cả hai entry point | 2 | 1 |
+| Dùng hai lượt tìm kiếm, chỉ luồng nhiều lượt | 3 | 2 |
+
+- Groq nhận timeout 20 giây mỗi lần gọi. Tavily đặt timeout 10 giây tại `urlopen()`. Workflow và các adapter trong workspace không tự retry. Groq nhận client từ bên gọi, nên retry ở tầng SDK phụ thuộc cấu hình client. Các số trên là lượt gọi từ workflow.
+- Luồng một lượt tắt tool sau lần tìm đầu. Luồng nhiều lượt tắt tool sau lần tìm thứ hai. Luồng trả về khi Groq gửi nội dung hợp lệ, không rỗng và không yêu cầu tool. Nếu Groq vẫn yêu cầu tool khi đã tắt, workflow báo lỗi trước khi gọi thêm Tavily. Phản hồi sai hoặc ngoại lệ API làm dừng luồng.
+- Baseline này bao phủ toàn bộ test hiện có trong workspace Windows. WSL trả `E_ACCESSDENIED`. Chưa có số liệu p50/p95 hoặc token API thật.
+
+#### Kết quả triển khai đến hết bước 6
+
+| Thành phần | Hành vi đã triển khai |
+| --- | --- |
+| `workflow.py` | `run_search_loop()` quản lý ngân sách tìm kiếm, kiểm tra tool call, ghép yêu cầu và kết quả theo `tool_call_id`. `serialize_search_result()` kiểm tra payload Tavily trước khi đưa vào lịch sử. |
+| `integrations/groq_tool_calling.py` | `send_groq_turn()` nhận `final_system_prompt` tùy chọn. Các lượt tìm dùng `tools` và `tool_choice="auto"`. Khi `allow_tool=False`, bản Windows bỏ cả hai tham số và chèn system prompt kết thúc trước lịch sử. Model hiện dùng là `openai/gpt-oss-20b`. |
+| `research_models.py` | Định nghĩa `ResearchSource`, `PriceInfo`, schema cho ba nhóm ứng viên và `ResearchResult`. Schema chỗ ở có các trường tùy chọn cho ngày, khách, phòng và phí. Bước 6 kiểm chứng ngày và cấu hình phòng qua trích dẫn của từng báo giá. |
+| `agents/research.py` | `research_trip()` chấp nhận ngân sách tìm kiếm nguyên từ 0 đến 2. Ngân sách 0 trả ngay ba nhóm rỗng kèm lý do. Với ngân sách lớn hơn 0, agent gọi vòng lặp dùng chung, gắn `source_id` cho từng kết quả và lưu bảng nguồn xuyên suốt các lượt tìm. |
+| `prompts/research.py` | Yêu cầu Groq tìm ba nhóm, dùng kết quả đầu để ưu tiên nhóm thiếu và trả JSON. Mỗi báo giá có nguồn, trích dẫn, tiền tệ, đơn vị và điều kiện riêng. Prompt cuối đã được làm rõ sau lần chạy thật gặp lỗi 400. |
+| `tests/test_research.py` | Kiểm tra ngân sách, lịch sử và số lượt gọi, JSON thuần hoặc có fence, nguồn, giá, kết quả một phần, tìm kiếm rỗng và lỗi dịch vụ. |
+
+Ở bước 6, JSON sai hoặc thiếu một trong ba mảng gốc làm dừng Research bằng lỗi. Ứng viên thiếu tên hoặc có mã nguồn sai bị loại riêng, kèm lý do trong `rejected_candidates`. Python gắn URL và thời điểm tra cứu từ bảng nguồn Tavily. Nhóm thiếu dữ liệu có lý do trong `missing_reasons`.
+
+Python đối chiếu báo giá với cả câu hoặc dòng trong nguồn, kiểm tra số tiền, tiền tệ và đơn vị. Ví dụ, để đánh dấu 120 EUR là `exact_trip_match` cho hai khách, đoạn trích phải gắn chính mức 120 EUR với kỳ nhận và trả phòng tương ứng và hai khách hoặc cấu hình phòng có số khách tương ứng. Giá “từ” giữ `from_price`. Giá ước tính phải có căn cứ. Báo giá thiếu bằng chứng hoặc có điều kiện không khớp vẫn có thể để lại ứng viên với trạng thái `unverified`. Các báo giá từ nhiều nguồn giữ điều kiện và nguồn riêng. Bộ kiểm chứng ngày hiện nhận mẫu ngày ISO `YYYY-MM-DD` trong một số mẫu câu tiếng Anh và tiếng Pháp. Báo giá ngoài mẫu có thể vẫn xuất hiện với `unverified`. Bước 6 dùng lại vòng lặp và adapter đã được chuẩn bị ở bước trước.
+
+#### Nghiệm thu đã thực hiện
+
+| Mốc | Kết quả |
+| --- | --- |
+| Windows trước Research | 21/21 test toàn bộ với API giả lập. |
+| Windows trước bước 6 | 25/25 test toàn bộ với API giả lập. |
+| Windows sau bước 6 | 8/8 test Research và 29/29 test toàn bộ với API giả lập. |
+| Windows sau khi làm rõ prompt cuối | 29/29 test toàn bộ với API giả lập. |
+| WSL sau khi chép đủ file và sửa import Python 3.10 | Người dùng xác nhận test Research chạy đạt. |
+| WSL với Groq và Tavily thật | Có lượt trả `ResearchResult` hợp lệ, trong đó một lượt trả cả ba nhóm rỗng. Cũng có nhiều lượt gặp Groq `400 tool_use_failed`. Sau đó người dùng báo chạy thành công lại với script cũ, chưa thêm log `allow_tool` và chưa dùng bản thử tách riêng request cuối. |
+
+Các lệnh offline chạy từ thư mục gốc repo WSL với môi trường ảo đã kích hoạt:
+
+```bash
+PYTHONPATH=src python -B -m unittest discover -s tests -p test_research.py -v
+PYTHONPATH=src python -B -m unittest discover -s tests -v
+```
+
+#### Đồng bộ Windows sang WSL và lỗi chạy thử
+
+Code bước 6 được làm tại `D:\Project Agent Travel Planner`. Repo chạy thật nằm tại `~/projects/travel-planner` trong Ubuntu WSL, nhìn thư mục Windows qua `/mnt/d/Project Agent Travel Planner`. Windows không có metadata Git, còn Codex nhận `Wsl/E_ACCESSDENIED` khi mở distro nên người dùng đồng bộ từ terminal WSL. Lần đầu chỉ chép ba file của bước 6, sau đó bổ sung các file phụ thuộc từ các bước trước.
+
+| Lỗi hoặc dấu hiệu | Nguyên nhân và cách xử lý đã dùng |
+| --- | --- |
+| `cp: ... Not a directory` | Thư mục đích `src/travel_planner/agents/` chưa có trên WSL. Tạo `agents/`, `prompts/` và `tests/` bằng `mkdir -p`, rồi chép lại. Khi terminal hiện dấu `>` sau `&&`, Bash đang chờ lệnh kế tiếp. |
+| `ModuleNotFoundError: travel_planner.research_models` | Ba file của bước 6 phụ thuộc `src/travel_planner/research_models.py` từ bước trước. Chép thêm file này qua WSL. |
+| `ImportError: cannot import name 'Self' from 'typing'` | WSL dùng Python 3.10, còn file Windows dùng `typing.Self` có từ Python 3.11. Trên WSL đổi thành `from typing_extensions import Self`. Cần giữ chỉnh sửa tương thích này khi đồng bộ lại file. |
+| `ImportError: cannot import name 'run_search_loop'` | WSL còn dùng `workflow.py` cũ. Sau khi kiểm tra diff của hai file, chép `workflow.py` có `run_search_loop()` và `serialize_search_result()` cùng `integrations/groq_tool_calling.py` hỗ trợ `final_system_prompt`. |
+| `TypeError: search_travel_info() missing 1 required positional argument: 'api_key'` | Hàm Tavily ở bản WSL cần khóa truyền trực tiếp. Script demo kích hoạt `.venv`, nạp biến từ `.env` bằng `set -a; source .env; set +a`, kiểm tra sự hiện diện của hai khóa, rồi gọi Tavily với `api_key=os.environ["TAVILY_API_KEY"]`. Groq lấy `GROQ_API_KEY` từ môi trường. Chỉ log truy vấn và kết quả tra cứu. |
+| Ba mảng rỗng, `No sourced candidates found.` và `rejected_candidates=[]` | Lần quan sát được có hai truy vấn đều về khách sạn, chưa phủ điểm tham quan và ăn uống. Log ban đầu chỉ có câu truy vấn, nên chưa biết Tavily trả gì hay Groq đã bỏ qua kết quả. Script chẩn đoán bổ sung số lượng, tiêu đề và URL kết quả Tavily, JSON thô từ Groq và JSON sau kiểm tra. Nhờ đó có thể xác định dữ liệu rỗng ở Tavily, ở Groq hay bị loại tại Python. |
+
+#### Groq `400 tool_use_failed` và hướng xử lý khi Research có caller mới
+
+Mã trong traceback là HTTP **400** (`groq.BadRequestError`), mã lỗi `tool_use_failed`, thông báo `Tool choice is none, but model called a tool`. `failed_generation` từng chứa yêu cầu `search_travel_info` cho bảo tàng ở trung tâm Paris và ở lần khác là nhà hàng ở Paris. Groq từ chối yêu cầu phát sinh đó trước khi workflow thực thi nó. Chữ `none` trong thông báo mô tả trạng thái mà Groq áp dụng. Adapter Windows hiện bỏ cả `tools` lẫn `tool_choice` ở lượt bị tắt tool.
+
+Đã làm rõ `RESEARCH_FINAL_PROMPT` để nói hết ngân sách, cấm gọi tool, yêu cầu trả JSON từ dữ liệu đã có và cho phép mảng rỗng. Test offline đạt sau thay đổi, nhưng lỗi vẫn được báo lại trong demo, rồi cùng script cũ chạy được ở một lần sau. Vì vậy chưa xác nhận được nguyên nhân duy nhất hoặc hiệu quả ổn định của thay đổi prompt. Một giả thuyết từ code Windows là lượt cuối nhận prompt dừng tìm ở đầu, sau đó vẫn thấy prompt tìm ba nhóm ban đầu và lịch sử tool. Truy vấn trong lỗi phù hợp với việc model cố bổ sung nhóm còn thiếu. Traceback hiện có chưa ghi `allow_tool` hay hình dạng request WSL ngay trước lỗi.
+
+Nếu lỗi tái diễn, nhất là khi task khác bắt đầu gọi Research:
+
+1. **Xác định lượt lỗi.** Chạy lại vài lần với cùng đầu vào, model và ngân sách. Trong wrapper `log_groq_turn()` của script demo, thêm `print(f"[Groq] allow_tool={kwargs['allow_tool']}", flush=True)` trước lệnh gọi adapter. Ghi lượt, số lần Tavily, model, việc request có trường `tools` và `tool_choice` hay không, mã lỗi và tên tool đã sinh.
+2. **Nếu lỗi ở `allow_tool=True`.** Kiểm tra adapter thực sự đang import trên WSL và request SDK thực tế. Lượt tìm phải gửi schema `search_travel_info` và `tool_choice="auto"`. Đối chiếu bản WSL với bản Windows trước khi sửa luồng.
+3. **Nếu lỗi ở `allow_tool=False`.** So sánh bản hiện tại với script thử tách lượt tổng hợp đã soạn. Bản thử gửi một system prompt chỉ yêu cầu tổng hợp và một user message chứa dữ liệu chuyến đi cùng kết quả Tavily đã gắn `source_id`. Nó bỏ prompt tìm kiếm ban đầu và các message gọi tool cũ khỏi request cuối, nhưng giữ nội dung kết quả cần thiết để kiểm tra nguồn. Ghi tỷ lệ lỗi, tỷ lệ JSON hợp lệ và số nhóm có nguồn cho cả hai cách. Một lần API chạy được chỉ xác nhận lần đó.
+4. **Nếu bản tách ổn định hơn, áp dụng trong Research.** Đặt việc chuẩn bị request cuối trong `agents/research.py`, dùng adapter hiện có. Thêm test cho request cuối chỉ chứa hướng dẫn tổng hợp và dữ liệu, giữ kết quả từ mọi lượt và `source_id`, tắt tool, trả được kết quả một phần và tuân thủ tối đa 3 lượt Groq và 2 lượt Tavily. Chạy lại toàn bộ suite để bảo vệ các luồng cũ.
+5. **Đối với caller của Research.** Dùng `missing_reasons` khi Research trả kết quả hợp lệ nhưng thiếu nhóm. Xử lý riêng lỗi dịch vụ hoặc lỗi dữ liệu đầu ra để hiển thị đúng trạng thái, thay vì quy về không tìm thấy. Workflow hiện truyền lỗi ra caller và dừng trong ngân sách đã định.
+
+Việc tách request cuối mới dừng ở script thử. Còn cần nghiệm thu API thật theo nhiều mẫu chuyến đi, ghi tỷ lệ phủ ba nhóm, p50/p95, token và số lượt gọi, chốt ngưỡng hồi quy và xác nhận lịch sử commit trong repo WSL trước khi đánh dấu hoàn tất toàn bộ tiêu chí Task 13.
