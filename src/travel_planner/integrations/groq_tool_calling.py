@@ -2,23 +2,12 @@ SEARCH_TRAVEL_TOOL = {
     "type": "function",
     "function": {
         "name": "search_travel_info",
-        "description": (
-            "Search the web for travel information such as opening hours, "
-            "ticket prices, and transport options."
-        ),
+        "description": "Search the web for information relevant to a travel question.",
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {
-                    "type": "string",
-                    "minLength": 1,
-                },
-                "max_results": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5,
-                    "default": 3,
-                },
+                "query": {"type": "string", "minLength": 1, "maxLength": 1000},
+                "max_results": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3},
             },
             "required": ["query"],
             "additionalProperties": False,
@@ -26,16 +15,29 @@ SEARCH_TRAVEL_TOOL = {
     },
 }
 
+
 def send_groq_turn(client, messages, *, allow_tool: bool):
-    tool_choice = "auto" if allow_tool else "none"
+    tool_options = {}
+    if allow_tool:
+        tool_options = {"tools": [SEARCH_TRAVEL_TOOL], "tool_choice": "auto"}
+    else:
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "Give the final answer now. Use the available search results and "
+                    "cite their sources where relevant. If evidence is insufficient, "
+                    "say what could not be verified. Do not call tools."
+                ),
+            },
+            *messages,
+        ]
     response = client.chat.completions.create(
         model="openai/gpt-oss-20b",
         messages=messages,
-        tools=[SEARCH_TRAVEL_TOOL],
-        tool_choice=tool_choice,
         timeout=20.0,
+        **tool_options,
     )
-    if not response.choices:
-        raise ValueError("Groq returned no completion choices.")
-
+    if not response.choices or response.choices[0].message is None:
+        raise ValueError("Groq returned no message.")
     return response.choices[0].message

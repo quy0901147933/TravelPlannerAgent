@@ -50,6 +50,41 @@ def answer_travel_question(client, question: str):
     return content
 
 
+def answer_travel_question_multistep(client, question: str) -> str:
+    if not isinstance(question, str):
+        raise ValueError("Question must be a string.")
+    question = question.strip()
+    if not question:
+        raise ValueError("Question must not be empty.")
+
+    messages = [{"role": "user", "content": question}]
+    max_searches = 2
+    for searches_completed in range(max_searches + 1):
+        allow_tool = searches_completed < max_searches
+        reply = send_groq_turn(client, messages, allow_tool=allow_tool)
+        if reply.role != "assistant":
+            raise ValueError("Groq returned an invalid message role.")
+        if reply.tool_calls is not None and not isinstance(reply.tool_calls, list):
+            raise ValueError("tool_calls must be a list.")
+        if not reply.tool_calls:
+            if not isinstance(reply.content, str) or not reply.content.strip():
+                raise ValueError("Groq returned an empty answer.")
+            return reply.content
+        if not allow_tool:
+            raise ValueError("Groq requested another tool call.")
+
+        tool_call, arguments = parse_search_tool_call(reply.tool_calls)
+        tool_content = serialize_search_result(search_travel_info(**arguments))
+        messages.extend([
+            {
+                "role": "assistant",
+                "content": reply.content,
+                "tool_calls": [tool_call.model_dump(mode="json")],
+            },
+            {"role": "tool", "tool_call_id": tool_call.id, "content": tool_content},
+        ])
+
+
 def serialize_search_result(result):
     try:
         if hasattr(result, "model_dump_json"):
@@ -64,9 +99,6 @@ def serialize_search_result(result):
 
     query = result.get("query")
     searched_at = result.get("searched_at")
-    if "results" not in result and "resulted" in result:
-        result = result.copy()
-        result["results"] = result.pop("resulted")
     results = result.get("results")
     if not isinstance(query, str) or not query.strip() or not isinstance(results, list):
         raise ValueError("Search tool output has an invalid query or results field.")

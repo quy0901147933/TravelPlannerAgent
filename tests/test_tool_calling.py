@@ -105,10 +105,13 @@ class ToolCallingTests(unittest.TestCase):
         self.search.assert_called_once_with(query=QUERY, max_results=3)
 
         first, second = self.requests
-        self.assertEqual([first["tool_choice"], second["tool_choice"]], ["auto", "none"])
+        self.assertEqual(first["tool_choice"], "auto")
+        self.assertNotIn("tool_choice", second)
+        self.assertNotIn("tools", second)
         self.assertEqual([first["timeout"], second["timeout"]], [20.0, 20.0])
         self.assertEqual(first["messages"][-1], {"role": "user", "content": QUESTION})
-        self.assertEqual(second["messages"][:-2], first["messages"])
+        self.assertEqual(second["messages"][0]["role"], "system")
+        self.assertEqual(second["messages"][1:-2], first["messages"])
         assistant_message, tool_message = second["messages"][-2:]
         self.assertEqual(assistant_message["role"], "assistant")
         self.assertEqual(assistant_message["tool_calls"], [requested.model_dump.return_value])
