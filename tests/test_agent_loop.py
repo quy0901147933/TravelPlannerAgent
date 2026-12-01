@@ -2,12 +2,53 @@ import json
 import unittest
 from copy import deepcopy
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from travel_planner import workflow
 
 
 class AgentLoopTests(unittest.TestCase):
+    def test_invalid_second_search_arguments_stop_before_search(self):
+        searches = [call(query="Museum", max_results=3)]
+        error = ValueError
+        self.check_second_search_failure("3", error, "max_results", searches)
+
+    def test_second_search_timeout_stops_without_retrying(self):
+        searches = [
+            call(query="Museum", max_results=3),
+            call(query="Museum hours", max_results=3),
+        ]
+        self.check_second_search_failure(3, TimeoutError, "second search timed out", searches)
+
+    def check_second_search_failure(self, max_results, error, message, expected_searches):
+        replies = []
+        for index, arguments in enumerate([
+            {"query": "Museum"},
+            {"query": "Museum hours", "max_results": max_results},
+        ], start=1):
+            function = {"name": "search_travel_info", "arguments": json.dumps(arguments)}
+            tool_call = {"id": f"call_{index}", "type": "function", "function": function}
+            replies.append(SimpleNamespace(
+                role="assistant", content=None, tool_calls=[SimpleNamespace(
+                    id=tool_call["id"],
+                    type=tool_call["type"],
+                    function=SimpleNamespace(**function),
+                    model_dump=Mock(return_value=tool_call),
+                )],
+            ))
+        payload = {"query": "Museum", "searched_at": "2026-11-13T09:00:00Z", "results": []}
+        with (
+            patch.object(workflow, "send_groq_turn", side_effect=replies) as model,
+            patch.object(workflow, "search_travel_info", side_effect=[
+                payload, TimeoutError("second search timed out"),
+            ]) as search,
+        ):
+            with self.assertRaisesRegex(error, message):
+                workflow.answer_travel_question_multistep(Mock(), "Find museum hours.")
+
+        self.assertEqual(model.call_count, 2)
+        self.assertEqual(search.call_args_list, expected_searches)
+
     def test_final_turn_omits_search_tool_to_avoid_tool_use_failed(self):
         client = Mock()
         create = client.chat.completions.create

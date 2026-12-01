@@ -560,4 +560,23 @@ python -m unittest discover -s tests -v
 
 ### 6.4. Task 12 — Kiểm thử agent bằng tool giả
 
-Sẽ bổ sung các kịch bản kiểm thử toàn luồng sau. Test phù hợp vẫn được viết cùng Task 09–11; không chờ Task 12 mới bắt đầu kiểm tra.
+Task 12 bổ sung hai ca vào `tests/test_agent_loop.py` theo phương án A. Các ca chạy workflow thật với Groq và Tavily giả lập.
+
+| Nhóm yêu cầu trong `PLAN.md` | Hành vi đã kiểm chứng |
+| --- | --- |
+| Trả lời trực tiếp | 1 lượt Groq, 0 lần gọi Tavily. |
+| Tìm nhiều lượt | Tìm 1 hoặc 2 lần, giữ lịch sử và ghép đúng `tool_call_id`. |
+| Tool lỗi | Ca mới mô phỏng timeout ở lần tìm thứ hai. Workflow truyền `TimeoutError` và dừng sau 2 lượt Groq, 2 lần gọi Tavily, tính cả lần timeout. Lần tìm đầu không bị gọi lại. |
+| Tham số sai | Ca mới mô phỏng `max_results="3"` ở lượt hai. Workflow báo `ValueError` sau 2 lượt Groq và 1 lần gọi Tavily. |
+| Hết lượt | Khi model vẫn yêu cầu tìm ở lượt cuối, workflow báo lỗi và dừng sau 3 lượt Groq, 2 lần gọi Tavily. |
+
+#### Kết quả nghiệm thu ngày 02/12/2026
+
+Chạy offline trên Windows với Python 3.12.4. Trong PowerShell, đặt `$env:PYTHONPATH = 'src'` tại thư mục gốc trước khi chạy.
+
+| Lệnh | Số test đạt | Thời gian |
+| --- | --- | --- |
+| `python -B -m unittest discover -s tests -p test_agent_loop.py -v` | 8/8 | 0,009 giây |
+| `python -B -m unittest discover -s tests` | 21/21 | 0,020 giây |
+
+Cả hai lệnh thoát với mã 0. Mốc trước Task 12 là 19/19 test trong 0,027 giây.
