@@ -1,5 +1,5 @@
 from datetime import date, timedelta, time
-from pydantic import BaseModel , Field , field_validator , model_validator , HttpUrl , AwareDatetime
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator, HttpUrl, AwareDatetime
 from typing import Literal
 from datetime import timezone , datetime
 
@@ -31,9 +31,9 @@ class TravelPreferences(BaseModel):
     
     @field_validator("departure_day")
     @classmethod
-    def validate_departure_day(cls , value: date) -> date:
-        if value < date.today():
-           raise ValueError("Departure Day cannot be date in the past")
+    def validate_departure_day(cls, value: date, info: ValidationInfo) -> date:
+        if value < date.today() and not (info.context or {}).get("allow_past_departure"):
+            raise ValueError("Departure Day cannot be date in the past")
         return value
 
     @model_validator(mode="after")
