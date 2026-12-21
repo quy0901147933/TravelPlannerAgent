@@ -24,7 +24,7 @@ Streamlit → Supervisor (Python) → Research và Transport → kiểm tra kế
 
 ## Checklist Browser Agent — làm trước Task 16
 
-Làm lần lượt từ B01. Mỗi ô chỉ đánh dấu sau khi đạt tiêu chí trong dòng và ghi kết quả. Dùng trang mẫu và model giả trước, ghi riêng kết quả thử trên website thật.
+Chặng 1 có thể làm song song từ mốc Git chung. Codex phụ trách B01–B02 và tích hợp, Antigravity phụ trách B03–B04. Chỉ bắt đầu B05 sau khi cả bốn mục và kiểm thử tích hợp đạt. Mỗi ô chỉ đánh dấu sau khi đạt tiêu chí trong dòng và ghi kết quả. Dùng trang mẫu và model giả trước, ghi riêng kết quả thử trên website thật.
 
 ### Chặng 1 — Trình duyệt và giới hạn quyền
 

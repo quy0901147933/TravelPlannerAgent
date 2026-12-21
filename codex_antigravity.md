@@ -31,3 +31,10 @@ Nguồn bàn giao: [SPEC.md](SPEC.md#transport-task-14-handoff) và [PLAN.md](PL
 
 - Đã tạo commit Task 15 trên nhánh `main`: `d1b9b09cf9db0e23ccbd9ab9da62bdc385f76925` (`d1b9b09`), kế tiếp mốc `d502826`.
 - Commit chỉ gồm 3 file: `src/travel_planner/models.py`, `src/travel_planner/state.py`, `tests/test_state.py`. Toàn bộ file chưa commit của Task 14, `SPEC.md` và `codex_antigravity.md` giữ nguyên trong working tree.
+
+### 21/12/2026 · Codex ↔ Antigravity · Giao diện Chặng 1
+
+- Dùng `src/travel_planner/browser/contracts.py` và `tests/fixtures/browser/search.html` làm giao diện chung. `navigate`, `click` và `fill` là ba loại thao tác. Ô người lớn dùng kiểu number với giá trị ban đầu 1. `data-testid` dành cho bài test. Observe đọc ngữ nghĩa DOM và giá nằm trong từng article.
+- Controller cấp ID theo tab và snapshot, giữ locator và metadata quyền nội bộ, kiểm tra URL thật và vô hiệu hóa snapshot khi bắt đầu hành động hoặc đổi quyền. Ban đầu Controller chỉ mở URL khởi tạo đã được cấu hình và kiểm tra quyền. Policy từ chối mặc định và kiểm tra tab, trường, thao tác và cả đích chuyển hướng trước khi trình duyệt truy cập. Test offline chạy bằng loopback HTTP với cổng được cấp riêng. Kiểm tra URL sau điều hướng là một lớp bổ sung. Bài test redirect phải kiểm tra đích bị cấm không nhận request, kể cả khi cơ chế route chỉ quan sát được request đầu của chuỗi.
+- Observation ẩn hẳn phần tử nhạy cảm, giữ số trường đã lọc và tín hiệu bàn giao. URL hiển thị chỉ giữ origin và path đã lọc. Giá giữ dạng chữ theo từng thẻ, dùng None khi thiếu. Nội dung trang là dữ liệu không tin cậy. Mã quyết định ổn định giúp test policy. Lý do từ chối và log loại giá trị nhập và URL gốc.
+- Antigravity sở hữu Observe, lọc dữ liệu, policy và test B03–B04. Ca chỉ dẫn giả, thanh toán và redirect nằm trong fixture riêng của B04. Codex sở hữu Controller, giao diện dùng chung, trang mẫu và kiểm thử tích hợp.
