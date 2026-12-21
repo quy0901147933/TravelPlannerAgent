@@ -2,6 +2,8 @@
 
 Ngày tổng hợp: **13/11/2026**. Mục đích: tra cứu thiết kế, môi trường và hành vi đã triển khai của hai chặng đầu.
 
+Bàn giao Task 14 cập nhật ngày **06/12/2026**. Xem [trạng thái bàn giao mới nhất](#transport-task-14-handoff) để tiếp tục công việc và [lịch sử triển khai Transport Agent](#transport-task-14) để đối chiếu kết quả cũ.
+
 ## 1. Phạm vi và bằng chứng
 
 Phân biệt **Task 01–02** (thiết kế đầu vào và chuẩn bị dự án) với **Chặng 1–2** (Task 01–08). Tài liệu ghi đầy đủ Task 01–02 và thông số đã có của Task 03–08 để khớp repository hiện tại.
@@ -690,3 +692,274 @@ Nếu lỗi tái diễn, nhất là khi task khác bắt đầu gọi Research:
 5. **Đối với caller của Research.** Dùng `missing_reasons` khi Research trả kết quả hợp lệ nhưng thiếu nhóm. Xử lý riêng lỗi dịch vụ hoặc lỗi dữ liệu đầu ra để hiển thị đúng trạng thái, thay vì quy về không tìm thấy. Workflow hiện truyền lỗi ra caller và dừng trong ngân sách đã định.
 
 Việc tách request cuối mới dừng ở script thử. Còn cần nghiệm thu API thật theo nhiều mẫu chuyến đi, ghi tỷ lệ phủ ba nhóm, p50/p95, token và số lượt gọi, chốt ngưỡng hồi quy và xác nhận lịch sử commit trong repo WSL trước khi đánh dấu hoàn tất toàn bộ tiêu chí Task 13.
+
+
+<a name="transport-task-14"></a>
+
+### 6.6. Task 14 — Transport Agent, bàn giao ngày 03/12/2026
+
+Các mốc bên dưới giữ theo trình tự triển khai. [Bàn giao ngày 06/12/2026](#transport-task-14-handoff) mô tả luồng hiện tại và các việc còn mở.
+
+**Quyết định đã chốt.** Dùng **Eurostar GTFS cho tàu** và **BlaBlaCar Bus GTFS cho xe khách** làm nguồn lịch liên thành cho MVP. Python sẽ tra lịch có cấu trúc theo ngày, chiều và thứ tự điểm dừng. Tuyến nghiệm thu đầu tiên là Bruxelles → Paris ngày 02/01/2027 và Paris → Bruxelles ngày 04/01/2027, cho hai người lớn. Việc đọc GTFS và xác nhận chuyến thực tế cho hai ngày này còn ở bước kế hoạch.
+
+#### Nguồn dữ liệu và phạm vi
+
+| Nguồn | Dùng cho MVP | Giới hạn |
+|---|---|---|
+| Eurostar GTFS | Ga, tuyến, giờ đi/đến dự kiến. Eurostar công bố lịch cho 90 ngày tới và cập nhật hằng ngày. | Chỉ bao phủ mạng Eurostar. Giờ theo lịch chưa xác nhận còn ghế hoặc giá. [Nguồn chính thức](https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel?locale=fr) |
+| BlaBlaCar Bus GTFS | Điểm dừng, chuyến và lịch xe khách của BlaBlaCar Bus. | Feed đã khảo sát không có bảng giá. SIRI-Lite cung cấp dự báo đến và độ trễ gần giờ chạy, để sau MVP. [GTFS và SIRI-Lite](https://transport.data.gouv.fr/datasets/blablacar-bus-horaires-theoriques-et-temps-reel-du-reseau-europeen?locale=fr) |
+| Tavily | Nguồn bổ sung cho giá tham khảo, thông tin tuyến và nội thành khi có bằng chứng. | Phải giữ nguồn, chiều, tiền tệ, đơn vị và điều kiện giá. Trường chưa đủ căn cứ giữ `unverified`. |
+
+Ngày 03/12/2026, danh mục công bố kỳ lịch Eurostar từ 03/12/2026 đến 02/03/2027 (Licence Ouverte 2.0), BlaBlaCar Bus từ 03/12/2026 đến 06/01/2027 (ODbL và điều kiện sử dụng riêng). Cả hai kỳ lịch chứa ngày 02 và 04/01/2027. Vẫn phải tra từng chiều trong bản feed tương ứng mới biết có chuyến nào chạy. [Eurostar](https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel?locale=fr) · [BlaBlaCar Bus](https://transport.data.gouv.fr/datasets/blablacar-bus-horaires-theoriques-et-temps-reel-du-reseau-europeen?locale=fr)
+
+Hai feed chỉ phục vụ hai mạng liên thành trên. Độ phủ các tuyến tới Lyon và Strasbourg, các hãng khác và vận tải nội thành cần đánh giá riêng. Báo giá cho đúng chuyến, đúng ngày và số người cần nguồn bán vé phù hợp. Omio Meta Search là ứng viên khảo sát sau; quyền truy cập, phí và điều kiện đối tác cho dự án sinh viên chưa xác nhận. MVP cung cấp liên kết để khách tự kiểm tra vé. Ưu tiên chi phí 0 USD, khoản dự phòng 20 USD chỉ dùng khi được duyệt. [Phạm vi và ngân sách MVP](PLAN.md)
+
+#### Luồng Task 14 đã có trước GTFS
+
+- Entry point `find_transport(client, preferences, *, max_searches=2)` trong `src/travel_planner/agents/transport.py` trả `TransportResult` gồm `outbound`, `inbound`, `local`, lý do thiếu, lỗi tìm kiếm và lý do loại ứng viên. Schema ở `src/travel_planner/transport_models.py`; prompt và JSON Schema ở `src/travel_planner/prompts/transport.py`.
+- Python điều phối tối đa hai lượt Tavily tuần tự. Truy vấn liên thành hiện dùng mẫu `{origin} {destination} round-trip return ticket train bus` với tối đa 5 nguồn; truy vấn nội thành tối đa 3 nguồn. Ngân sách 1 ưu tiên liên thành; ngân sách 0 bỏ qua cả Tavily và Groq. Mỗi nguồn có `source_id`, URL, thời điểm và đoạn trích. Adapter WSL nhận API key tường minh và có retry HTTP nội bộ.
+- Khi có nguồn, Transport gọi Groq tối đa một lần, tắt tool và dùng `json_schema` với `strict: true`. Python xác minh riêng ứng viên, giá và thời lượng. Checker nhận một số alias ga như Bruxelles-Midi và Paris-Bercy, phân biệt chiều, đối chiếu câu trích hoặc khối metric liên tiếp cùng mục chuyến. Ví dụ, 4 giờ 05 phút thành 245 phút; giá 25–35 USD thiếu đơn vị vẫn chưa xác minh. Test ở `tests/test_transport.py`.
+
+**Cách truy ngược từ kết quả về nguồn.** Truy vấn liên thành hiện bỏ ngày, truy vấn nội thành có điểm đến, khoảng ngày và số người lớn. Python gửi một gói gồm thông tin chuyến và danh sách nguồn có `source_id` duy nhất qua cả hai truy vấn, `url`, `searched_at`, `title`, `content`. Ngày, giá, đơn vị và hãng có thể xuất hiện trong văn bản. Checker đối chiếu câu trích với `content`.
+
+| Quan sát ở lần chạy | Cách đọc kết quả |
+|---|---|
+| Tavily trả rỗng hoặc lỗi một truy vấn | Giữ nguồn dùng được từ truy vấn kia. Xem `search_errors` để biết lỗi adapter và `missing_reasons` để biết nhóm thiếu. Nếu cả hai không có nguồn dùng được, bỏ qua Groq. |
+| Groq trả ba mảng hợp lệ, ví dụ `inbound=[]` | Chiều về đã rỗng **trước** checker. So đoạn trích Tavily với đầu ra thô để biết nguồn thiếu hay Groq bỏ sót. JSON sai cấu trúc, timeout hoặc HTTP 400 là lỗi của lượt gọi/xử lý và được trả về caller. Transport chỉ thử lại một lần khi gặp `json_validate_failed`; lỗi khác không thử lại. |
+| Groq trả ứng viên nhưng kết quả sau lọc rỗng | Tra `rejected_candidates` theo nhóm và số thứ tự. Checker ghi lý do như `unknown source_id`, `mode not found in quote`, `reverse route found in quote` hoặc câu trích không khớp. Nếu chỉ giá hay thời lượng thiếu bằng chứng, ứng viên vẫn được giữ và trường tương ứng là `unverified`. |
+
+**Quy tắc giá.** “Bruxelles → Paris từ 29 EUR/người” chỉ hỗ trợ `from_price` cho chiều đi. Khoảng giá có đơn vị rõ ràng có thể là `estimated`. Với checker hiện tại, `exact_trip_match` cần một báo giá đơn lẻ cho tuyến liên thành trên một dòng, có ngày dạng ISO và số người lớn khớp theo mẫu checker nhận diện. Giữ đơn vị gốc khi tính tổng, ví dụ 70 EUR/người × 2 = 140 EUR, còn giá cho cả nhóm chỉ tính một lần. Giá khứ hồi chưa tách chặng phải giữ đúng phạm vi. Trong ảnh Eurostar, cả ô 39 EUR ngày 04/01 cũng nằm dưới tiêu đề Brussels → Paris. Báo giá chiều **Paris → Bruxelles** cho hai người vẫn còn thiếu.
+
+#### Bằng chứng thực nghiệm và việc còn mở
+
+- Viết hai chiều trong cùng query từng chỉ trả nguồn cho chiều đứng trước. Query trung tính thêm “train bus” đã tìm được nguồn cho cả hai chiều tại Paris, nhưng không bảo đảm lặp lại được hay có giá đúng ngày. Các đoạn trích có thể trộn hai chiều, tách dòng hoặc dính giá với giờ.
+- Trang đặt vé Eurostar trong ảnh người dùng hiển thị chuyến ngày 02/01, 07:13–08:35, 70 EUR/người lớn, tương ứng 140 EUR cho hai người tại thời điểm xem. Đây là quan sát trên trình duyệt. Tavily Search giới hạn vào Eurostar chỉ tìm được các trang thông tin chung; Extract nâng cao trên URL đặt vé báo `Failed to fetch url`. Nguyên nhân cụ thể chưa được xác định. Không dùng ảnh hay giá khởi điểm chung làm báo giá tự động.
+- Live đã gặp Groq HTTP 400 `json_validate_failed` và HTTP 429. Sau khi bật strict schema, một lượt vẫn gặp 400; một lượt khác trả 2 ứng viên đi, 0 về và 2 nội thành, checker khi đó giữ 1 nội thành. Các thay đổi checker tên ga và nhiều dòng sau đó đã qua fixture, chưa đo lại độ phủ live. Giả thuyết model bỏ sót vì context dài chưa được chứng minh.
+- Baseline WSL trước Task 14 tại `6552ba5`: 161 test pass và một lỗi import có sẵn ở `test_api.py` khi thiếu `GROQ_API_KEY`. Mốc offline gần nhất sau sửa checker: 19/19 test Transport, 180/180 toàn bộ suite offline. Ngày 03/12/2026 đã chạy lại 8 module offline trên WSL, **180/180 pass**. Có thể tái lập từ thư mục gốc của repo bằng lệnh sau. `test_api.py` là phép thử API riêng.
+
+```bash
+env -u GROQ_API_KEY -u TAVILY_API_KEY PYTHONPATH=src:tests .venv/bin/python -B -m unittest -q \
+  test_agent_loop test_generate_itinerary test_models test_research \
+  test_search_models test_tavily_search test_tool_calling test_transport
+```
+
+#### Bắt đầu phiên triển khai GTFS
+
+1. Mở repo WSL `/home/quy/projects/travel-planner`, kiểm tra Git và đọc `rule.md`. Kiểm tra phiên bản feed, khoảng ngày hiệu lực, giấy phép và ghi nguồn/thời điểm tải. Dùng một bản feed cho nhiều lượt tra để tránh tải lại theo từng yêu cầu.
+2. Làm fixture nhỏ cho hai chiều. Tra dịch vụ hoạt động đúng ngày qua `calendar.txt` và/hoặc `calendar_dates.txt`, kể cả ngày bổ sung/hủy. Ghép `trips.txt`, `routes.txt`, `stops.txt` và `stop_times.txt`; với chuyến trực tiếp, điểm lên phải đứng trước điểm xuống trên cùng `trip_id`. Kiểm tra hai ngày mẫu nằm trong feed đang dùng. Phân biệt ngoài kỳ lịch, thiếu điểm dừng và không tìm thấy chuyến.
+3. Đưa kết quả vào `outbound` và `inbound` từ Python, kèm hãng, ga/bến, ngày, giờ theo lịch, thời lượng và nguồn. Đối chiếu schema hiện tại để bổ sung trường cần thiết tương thích với caller cũ. Để giá chưa xác minh nếu thiếu nguồn giá; một giờ chạy theo lịch cũng chưa đủ để kết luận còn hai chỗ. Phần nội thành tiếp tục xử lý riêng. `TransportCandidate` hiện chưa có trường riêng cho hãng, `trip_id`, điểm dừng hay giờ khởi hành/đến. Đề xuất giữ trường lịch tùy chọn để dữ liệu cũ vẫn đọc được. Mỗi chuyến cần truy về đúng feed, phiên bản hoặc thời điểm tải, `trip_id`, ngày dịch vụ và hai `stop_id`. Giữ nguồn giá riêng nếu giá đến từ Tavily hoặc hãng.
+4. Chạy test offline và kiểm tra mẫu thật trên cả hai feed. Ghi số chuyến mỗi chiều, độ phủ lịch/giá/thời lượng, số lượt Tavily/Groq thực tế và p50/p95 khi đủ mẫu. Nếu chẩn đoán Groq/checker, lưu cùng bộ nguồn và JSON trả về để phát lại offline. Trước khi mở rộng, đối chiếu trên Paris, Lyon và Strasbourg. Giữ lại thông tin phiên bản feed khi so các lần chạy.
+
+#### Nghiệm thu và rollback
+
+- **Fixture GTFS.** Với từng hãng, kiểm tra hai chiều độc lập, ngày thường và ngày thêm/hủy trong `calendar_dates.txt`. Thử điểm dừng sai thứ tự, điểm cấm đón/trả và chuyến qua nửa đêm. Ví dụ, `24:15:00` của ngày dịch vụ 03/01 là 00:15 ngày 04/01 theo múi giờ lịch của hãng. Khi lọc theo ngày lên xe của khách, phải tính được trường hợp này. Khi một feed lỗi, ghi rõ hãng nào chưa tra được và giữ các chuyến hợp lệ từ feed kia. [Đặc tả GTFS Schedule](https://gtfs.org/documentation/schedule/reference/)
+- **Ngân sách và tương thích.** Giữ chữ ký, đầu ra, cấu hình tool và số lượt gọi của các workflow cũ. Trần Transport là 2 Tavily + 1 Groq ở tầng workflow. Tách số request HTTP thực tế do adapter retry và thời gian tải/cập nhật GTFS khỏi số lượt tra cache. `max_searches=0` hiện trả ba nhóm rỗng. Trước khi nối GTFS, cần chốt ở đâu caller có thể tra lịch đã tải khi ngân sách web bằng 0 và thêm test cho cả hai hành vi.
+- **Đo độ phủ và độ trễ.** Dùng cùng đầu vào, số lần chạy và ngân sách trên Paris, Lyon, Strasbourg. Mỗi nhóm ghi số ứng viên Groq trả, số còn sau lọc, lý do loại và số chuyến tìm được trực tiếp từ GTFS. Với mỗi trường lịch, giá và thời lượng, tính tỷ lệ bằng số lượt có ít nhất một kết quả có căn cứ chia cho tổng số lượt thử. Tách giá tham khảo và giá đúng chuyến. Báo riêng lỗi, lượt trả thành công nhưng rỗng, token, số lần gọi và p50/p95 kèm cỡ mẫu của các lượt thành công. Khi so phương án 1 và 2, giữ cùng ngân sách tìm kiếm. Một lượt Paris hoặc thời gian chạy test mock chưa đủ để kết luận hiệu năng.
+- **Rollback ở Task 16.** Task 15 định nghĩa `TripState`. Theo kế hoạch, commit A nối Supervisor với Research. Commit B thêm lời gọi Transport, ghi kết quả vào state và tính lượt Tavily của Transport vào giới hạn **6 lượt tìm chung**. Nếu tích hợp gây lỗi, revert riêng B, chạy lại test của Supervisor với Research và test Transport độc lập. [Kế hoạch các task](PLAN.md)
+
+#### Bàn giao 7 bước triển khai GTFS và ghép giá
+
+| Bước | Trạng thái | Kết quả |
+|---|---|---|
+| 1. Chuẩn bị feed | Đã xong | Tải và kiểm tra hai ZIP Eurostar và BlaBlaCar Bus, đồng bộ vào `data/gtfs/` trên WSL. README ghi nguồn, kỳ lịch, SHA-256 và cách cập nhật. |
+| 2. Cập nhật schema | Đã xong | `transport_models.py` lưu lịch và nguồn GTFS, giá khớp trên từng chuyến, giá tham khảo theo chiều và lỗi theo hãng. Giá chưa xác minh có trạng thái `unverified`. |
+| 3. Viết bộ tra lịch | Đã xong | `gtfs.py` tra chuyến trực tiếp theo ngày và chiều. Bộ tra xét ngoại lệ lịch chạy, thứ tự ga/bến, quyền đón trả và chuyến qua nửa đêm. `test_gtfs.py` kiểm tra bằng fixture. |
+| 4. Nối vào Transport | Đã xong | `find_transport()` tạo `outbound` và `inbound` từ GTFS trước. `max_searches=0` vẫn có lịch từ ZIP và gọi 0 Tavily, 0 Groq. Lỗi một feed vẫn giữ lịch từ feed còn lại. |
+| 5. Nối Tavily/Groq và ghép giá | Đã xong phần triển khai | Tối đa một lượt Tavily tìm giá liên thành, thêm một lượt nội thành nếu ngân sách là 2 và tối đa một lượt Groq trích xuất khi có nguồn. Python đối chiếu báo giá theo chiều và chỉ gắn giá vào phương án GTFS xác định được duy nhất. Lỗi web vẫn trả lịch. |
+| 6. Kiểm thử luồng kết hợp | Đã xong | 24/24 test GTFS và Transport đạt. Toàn bộ 185/185 test offline trên WSL đạt. Đã kiểm tra ngân sách 0/1/2, giá cùng số hiệu khác hãng, giá sai chiều, lỗi web và nguồn lịch/giá sau khi đọc lại JSON. |
+| 7. Nghiệm thu với dữ liệu thật | GTFS đạt, web chưa đạt | Đã chạy hai ZIP thật và luồng Tavily/Groq thật. Đang khoanh vùng HTTP 400 `json_validate_failed`. Kết quả và giới hạn ở hai mục dưới. |
+
+#### Nghiệm thu GTFS và luồng web ngày 05/12/2026
+
+Ca chính dùng hai người lớn, Bruxelles → Paris ngày **02/01/2027**, Paris → Bruxelles ngày **04/01/2027**. Dùng hai ZIP tải ngày 04/12/2026 có SHA-256 trong [README](README.md#feed-gtfs-cho-task-14). Đã đối chiếu hash trước khi chạy.
+
+| Hãng | Đi, số chuyến / số cặp ga bến | Về, số chuyến / số cặp ga bến |
+|---|---:|---:|
+| Eurostar | 21 / 21 | 30 / 30 |
+| BlaBlaCar Bus | 26 / 33 | 18 / 23 |
+
+Đếm chuyến theo hãng, `trip_id` và ngày dịch vụ. Cả 54 phương án đi và 53 phương án về có giờ và thời lượng. Phiên `max_searches=0` chạy với socket bị chặn, không có lỗi feed. Kết quả GTFS giữ nguyên qua cả ba phiên dưới đây.
+
+| Phiên | Lượt SDK Tavily / Groq | Groq trước checker, đi / về / nội thành | Sau checker, giá tham khảo / giá đúng chuyến / nội thành | Thời gian toàn luồng |
+|---|---:|---|---|---:|
+| Live 1, nguồn đầy đủ | 2 / 1 | HTTP 400 `json_validate_failed` | 0 / 0 / 0 | 7,684 s |
+| Live 2, lặp cùng truy vấn | 2 / 1 | HTTP 400 `json_validate_failed`, `failed_generation` rỗng | 0 / 0 / 0 | 3,763 s |
+| Replay web, nguồn rút gọn | 0 / 1 | 1 / 0 / 3 | 0 / 0 / 0 | 2,714 s |
+
+- **Tavily.** Hai lượt live trả cùng một bộ 5 nguồn liên thành và 3 nguồn nội thành, cùng thứ tự và nội dung. Truy vấn đã chứa hai ngày và hai chiều, nhưng cả năm đoạn liên thành nghiêng về chiều đi. Hai đoạn nhắc đến chiều về bằng mục điều hướng, chưa cung cấp báo giá chiều về. Không thấy báo giá liên thành xác nhận một trong hai ngày yêu cầu.
+- **Groq.** Hai lượt đầy đủ cùng lỗi 400, dù dùng `json_schema` với `strict: true`. Không quan sát thấy 429 trong ba lượt. Lượt rút gọn dùng lại 8 nguồn của live 2, cùng model `openai/gpt-oss-20b`, schema và prompt. Chỉ bỏ dòng trống và một số dòng tiện ích, giảm phần `content` từ 8.203 xuống 7.439 ký tự. Lượt này trả JSON hợp lệ, dùng 4.199 prompt token và 1.535 completion token. Một lượt thành công chưa đủ để quy lỗi 400 cho độ dài đầu vào. Mẫu còn quá nhỏ để báo p50/p95. Thời gian replay không bao gồm tra Tavily thật.
+- **Python checker.** Ở lượt replay, giá chiều đi 17,13 GBP nằm trong đoạn ghép nhiều dòng, thiếu cặp địa danh theo mẫu và thiếu đơn vị giá ghi rõ trong nguồn. Groq tự điền `per_ticket`. Ba ứng viên nội thành lấy từ bài giá năm 2026, đều thiếu Paris trong câu trích và cắt ngắn câu nguồn. Phát lại payload Tavily và JSON Groq từ bản chụp với socket bị chặn cho kết quả giống hệt, gồm lý do loại và các chuyến GTFS.
+
+**Kết quả nghiệm thu.** Lịch GTFS đạt trên ca Bruxelles–Paris. Luồng web đã được chạy end-to-end nhưng chưa đạt về độ ổn định Groq và độ phủ giá/nội thành. Chưa nghiệm thu Lyon và Strasbourg. Bản chụp nguồn, request và phản hồi của các lần chạy được lưu cục bộ để phát lại.
+
+#### Bước 7 đang xử lý — HTTP 400 `json_validate_failed`
+
+Giả thuyết đang kiểm tra là nội dung đầu vào từ Tavily có thể ảnh hưởng đến lỗi 400. Bản rút gọn giữ nguyên 8 nguồn, thứ tự nguồn, model và schema, chỉ bỏ dòng trống và một số dòng tiện ích. Đã phát lại đúng hai request đã lưu, mỗi bản một lần, dùng cùng prompt và **0 lượt Tavily**.
+
+| Request phát lại | Ký tự nội dung nguồn | Kết quả Groq trước checker |
+|---|---:|---|
+| Đầy đủ | 8.203 | JSON hợp lệ, 4 ứng viên chiều đi, 0 chiều về, 1 nội thành. Dùng 4.522 prompt token. |
+| Rút gọn | 7.439 | HTTP 429 `rate_limit_exceeded`, không có đầu ra để chấm. |
+
+Bản đầy đủ từng lỗi 400 nhưng cùng request đã chạy được ở lần phát lại. Bản rút gọn từng chạy được khi nghiệm thu, sau đó bị 429 ở lần phát lại. **Chưa xác định được nguyên nhân gốc của 400 và chưa xác nhận rút gọn giúp giảm lỗi.** Lỗi 429 là giới hạn sử dụng API. Task 13 từng gặp mã khác là HTTP 400 `tool_use_failed`. Số ứng viên của lần phát lại chỉ phản ánh đầu ra Groq, vì lần thử này dừng trước Python checker.
+
+#### Kết luận và sửa lỗi HTTP 400 `json_validate_failed`
+
+- **Đánh giá nguyên nhân.** Cùng một request đầy đủ (8.203 ký tự) lúc bị 400, lúc phát lại chạy được; bản rút gọn cũng có lần chạy được, có lần bị 429. Vì vậy độ dài hay dòng trống của nguồn Tavily **không phải nguyên nhân đã chứng minh**. Hướng giải thích phù hợp nhất với dữ liệu là lỗi ngẫu nhiên khi Groq kiểm tra đầu ra của `openai/gpt-oss-20b` ở chế độ `strict` (tài liệu và báo cáo công khai nêu hiện tượng tương tự, thường chạy lại là qua). `failed_generation` rỗng nên không biết model sinh gì. Đây là giả thuyết, chưa đo live.
+- **Thay đổi.** (1) Mỗi nguồn được rút gọn trước khi gửi: bỏ dòng trống và khoảng trắng hai đầu dòng, giữ mọi dòng có nội dung; checker đối chiếu trên đúng văn bản đã gửi. (2) Request đặt `temperature=0`, `reasoning_effort="low"`, `max_completion_tokens=4096` để giảm biến thiên và chi phí suy luận. (3) Chỉ khi lỗi có mã `json_validate_failed` mới gọi lại đúng một lần; timeout, 429 và JSON sai không thử lại. (4) `search_errors["groq"]` ghi cả mã lỗi, ví dụ `BadRequestError: json_validate_failed`.
+- **Kiểm thử.** Thêm 3 test offline (thử lại một lần thành công, lặp lại thì ghi mã lỗi và giữ GTFS, tham số request và nguồn rút gọn). Suite offline 8 module trên WSL hiện chạy **182/182 pass**.
+- **Kiểm chứng live sau khi sửa (05/12/2026).** Chạy 6 lượt `find_transport` với ca Bruxelles–Paris (ngày 02 và 04/01/2027, 2 người lớn, `max_searches=2`). Cả 6 lượt đều thành công ngay lần gọi Groq đầu tiên (0,8–9,5 s), `search_errors` rỗng, giữ đủ 54/53 chuyến GTFS, không gặp lỗi 400 hay 429 nào. Vì không gặp 400, nhánh retry 1 lần và nhánh dừng khi lỗi vẫn chỉ mới kiểm chứng qua test offline. Ghi nhận thêm: `reference_prices` và `local` đều trống ở cả 6 lượt (vấn đề độ phủ nguồn/checker, chưa điều tra).
+
+#### Tách tìm kiếm Tavily theo chiều và trả giá tham khảo (05/12/2026)
+
+- `find_transport()` dùng `max_searches=0` cho GTFS, `1` để tìm giá chiều đi và `2` để tìm giá cả hai chiều. Mỗi lượt Tavily lấy tối đa 3 nguồn cho một chiều, một ngày và số người lớn đã chọn. Không tìm nội thành. Groq nhận nguồn có nhãn chiều và trả hai mảng bằng chứng. Nếu tìm một chiều thất bại, vẫn trả lịch và giá tìm được của chiều còn lại.
+- Checker chỉ gắn giá vào chuyến khi nguồn xác định được đúng chiều, ngày, hãng, giờ khởi hành hoặc mã chuyến và đối tượng áp dụng giá. Chỉ ghi tổng cho nhóm khi nguồn xác nhận giá đó cho đúng số người lớn. Các mức “giá từ” ghi rõ tuyến được lưu ở `reference_prices`, kể cả khi Groq bỏ sót. Nếu nguồn không ghi đơn vị, giữ `unspecified`. Khi có giá, kết quả cung cấp `price_notice` (“Giá tham khảo, có thể thay đổi.”) và `price.source.url` để lớp hiển thị dẫn người dùng đến nguồn.
+- Kiểm chứng lần cuối với cùng ca Bruxelles–Paris, 2 người lớn, đi 02/01/2027 và về 04/01/2027. Hai lượt Tavily và một lượt Groq hoàn thành không có lỗi. Bản chụp Tavily, JSON Groq và kết quả Python được lưu trong WSL tại `/tmp/tavily-two-directions-r64at9ya.json`.
+
+| Chiều | Trang đúng chiều (theo tiêu đề và tuyến trang) | Giá tuyến được giữ | Chuyến GTFS có báo giá khớp / tổng phương án |
+|---|---:|---|---:|
+| Bruxelles → Paris | 3/3 | Từ 8 € ([Omio](https://www.omio.ie/buses/brussels/paris)) | 0 / 54 |
+| Paris → Bruxelles | 3/3 | Từ 8,99 € ([BlaBlaCar](https://www.fr.blablacar.be/bus/routes/paris-5/bruxelles-4)) | 0 / 53 |
+
+Hai lượt live trước dùng truy vấn chung đều có 5 đoạn trích nghiêng về chiều đi. Luồng mới tìm được trang bán vé riêng cho cả hai chiều và giữ một giá tham khảo mỗi chiều. Groq lần này đề xuất 3 trích dẫn mỗi chiều, checker loại cả 6 vì bằng chứng không đủ, chẳng hạn câu trích thiếu cặp thành phố hoặc ghép thông tin từ các đoạn rời nhau. Hai giá tham khảo trong bảng được đọc trực tiếp từ đoạn trích có cặp thành phố và mức giá khởi điểm. Cả 107 phương án GTFS giữ giá `unverified`. Bộ kiểm thử offline trên WSL đạt 189/189. Độ phủ live của các tuyến khác chưa được đo.
+
+#### Nghiệm thu giá vé nội thành offline (06/12/2026)
+
+Chạy `find_transport(max_searches=0)` với model `TravelPreferences`, file `data/local_tariffs.json` đã kiểm tra ngày 05/12/2026 và hai ZIP GTFS thật. Xuất phát từ Bruxelles. Chặn kết nối socket và phân giải DNS, kiểm tra không có lời gọi Tavily hoặc Groq. Qua cả 8 ca, kết quả khớp phép tính tay và giữ nguyên sau khi xuất rồi đọc lại JSON.
+
+| Ca thử | Phép tính tay và kết quả |
+|---|---|
+| Paris, 06–07/12/2026, 1 người, 5 lượt métro mỗi ngày | 2 Navigo Jour × 12,30 € + 2 € phí thẻ = **26,60 €** |
+| Paris, 06–12/12/2026, 1 người, 5 lượt métro mỗi ngày | 1 Navigo Jour cho Chủ nhật + 1 Navigo Semaine từ thứ Hai + phí hai loại thẻ theo cấu hình = 12,30 € + 32,40 € + 7 € = **51,70 €** |
+| Paris, 06–07/12/2026, 2 người, chưa có số lượt | 8 vé métro × 2,55 € + 4 € phí thẻ = **24,40 €**, trạng thái `estimated` và nêu giả định |
+| Lyon, 06/12/2026, 1 người, 1 lượt vùng 1–2 | Vé lượt 2,10 € + 0,20 € phí thẻ = **2,30 €** |
+| Lyon, 06/12/2026, 1 lượt vùng 3 | `unavailable`, tổng tiền để trống vì bảng giá chỉ có vùng 1–2 |
+| Strasbourg, 06/12/2026, 4 lượt tram, 2 người | 2 vé 24H SOLO × (4,60 € + 0,20 €) = **9,60 €** |
+| Strasbourg, cùng 4 lượt tram, 3 người | 1 vé 24H TRIO dùng chung, 10,20 € + 0,20 € = **10,40 €** |
+| Paris, 02–04/01/2027, 2 người | `unavailable`, tổng tiền để trống vì bảng chưa có biểu phí xác nhận cho 2027. GTFS vẫn trả **54 phương án đi và 53 phương án về** |
+
+Bảng kê vé có đường dẫn nguồn. Với Lyon và Strasbourg, GTFS báo thiếu ánh xạ ga/bến ở cả hai feed. Kết quả giá nội thành vẫn khớp ca tính tay. Thời gian đo một lần mỗi ca là khoảng **0,23–0,60 giây cho toàn bộ `find_transport()`**, gồm đọc GTFS, nên chưa có số đo riêng cho hàm tính vé.
+
+<a name="transport-task-14-handoff"></a>
+
+#### Bàn giao Task 14 ngày 06/12/2026
+
+##### Giao diện Transport hiện tại
+
+- Entry point là [`find_transport(client, preferences, *, max_searches=2, local_rides=None)`](src/travel_planner/agents/transport.py). Hàm tra lịch liên thành từ GTFS và tính vé nội thành ở **thành phố đến** từ bảng giá cục bộ. Hai phần dùng chung thông tin chuyến đi. Giờ liên thành từ GTFS hiện chưa được dùng để suy ra các lượt đi nội thành.
+- [`TransportResult`](src/travel_planner/transport_models.py) giữ lịch tại `outbound` và `inbound`, giá tuyến tại `reference_prices`, ghi chú hiển thị tại `price_notice` và kết quả vé nội thành tại `local_fare`. Trường `local` là danh sách ứng viên cũ. Kết quả tính tiền nội thành mới đọc từ `local_fare`.
+- [`data/local_tariffs.json`](data/local_tariffs.json) có 15 loại vé người lớn cho Paris, Lyon vùng 1–2 và Strasbourg trong Eurométropole. [`estimate_local_fares()`](src/travel_planner/agents/local_fares.py) so sánh các lựa chọn đã có trong bảng. Kết quả gồm `status`, `total_cents` cho cả nhóm, `support_fee_cents`, danh sách vé và URL, cùng giả định hoặc lý do thiếu biểu phí. `total_cents` đã gồm `support_fee_cents`. Hàm dùng phí mua thẻ vật lý lần đầu theo cấu hình.
+- Khi truyền `local_rides`, mỗi lượt cần vé có thời điểm, phương tiện và vùng. Đây là lượt đã xét quy tắc chuyển tuyến. Danh sách rỗng trả chi phí 0. Nếu bỏ qua `local_rides`, mặc định 2 lượt/người/ngày và trả `estimated` kèm giả định. Vùng hoặc ngày chưa có biểu phí phù hợp trả `unavailable` với `total_cents=null`. Theo bản dữ liệu nghiệm thu, giá Paris 2027 mới ghi trạng thái đề xuất. Cần xác minh công bố chính thức trước khi đưa giá 2027 vào bảng áp dụng. Lyon vùng 3 để sau khi có chặng cần vùng đó.
+- `max_searches=0` vẫn thực hiện cả hai phép tra cục bộ và bỏ qua Tavily/Groq. Với `1`, Tavily tìm giá chiều đi. Với `2`, thêm truy vấn chiều về. Tavily hiện dùng tìm kiếm mở để tham khảo giá liên thành. PRIM chưa tích hợp. Nếu làm tìm đường nội thành Paris sau này, Research cung cấp địa chỉ hoặc tọa độ, Planner chọn thứ tự và giờ, Transport dùng PRIM để tra chặng. Phép tính vé vẫn dựa vào bảng giá và các lượt cần vé.
+
+##### Thử nghiệm lọc website chính hãng
+
+Một lần chạy live ca Bruxelles–Paris ngày 02 và 04/01/2027 cho 2 người, với **2 truy vấn Tavily Basic và 1 lượt Groq**, chỉ giới hạn tên miền trong lần thử vào `eurostar.com`, `blablacar.fr` và `blablacar.be`. Kết quả có 6 mục đều từ BlaBlaCar. Chiều đi có 3 mục đúng chiều, trong đó có 1 trang lặp. Chiều về có 2 mục đúng chiều và 1 mục ngược chiều. Groq trích câu giá thấp nhất 8,99 € nhưng câu trích thiếu tuyến. Checker loại cả 6 trích dẫn. Đoạn nguồn thiếu giá gắn với ngày và giờ của chuyến.
+
+So với tìm kiếm mở, số giá tuyến giữ được giảm từ **1 mỗi chiều xuống 0**, còn giá khớp chuyến vẫn **0/54 đi, 0/53 về**. Bộ lọc chỉ áp dụng trong phép thử. Luồng mặc định tiếp tục tìm kiếm mở. Bản ghi phép thử nằm ở `/tmp/tavily-official-domains-n36ope_u.json` trên WSL, cùng bản đối chứng ở mục trên. Đây là các file tạm. Kiểm tra usage trong lần thử ghi **71/1.000 credit** trước và sau, và **0 credit tính phí ngoài gói**. Hai lượt Basic dự kiến dùng 2 credit nhưng bộ đếm trong lần đo chưa ghi nhận mức tăng.
+
+Chưa có ca nào trong các bản ghi trên cho thấy một báo giá đủ căn cứ đã bị checker loại nhầm. Nếu gặp ca như vậy, đối chiếu đoạn Tavily, JSON Groq và lý do loại, sau đó phát lại offline để xác định chỗ cần sửa. Các lượt kiểm chứng sau thay đổi Groq chưa gặp lại 400 hoặc 429. Giới hạn sử dụng của nhà cung cấp vẫn có thể gây 429.
+
+<a name="transport-task-14-gtfs-acceptance"></a>
+
+##### Nghiệm thu GTFS cho sáu chiều MVP ngày 06/12/2026
+
+Tra lịch offline bằng hai ZIP cục bộ trong WSL. Phiên bản nghiệm thu được nhận diện bằng SHA-256:
+
+| File | SHA-256 |
+|---|---|
+| `blablacar-bus.zip` | `12938cae1ac2658e4dbbc9e5dafd1512ef73126f59d7d9ac35b9ce81e76f18ac` |
+| `eurostar.zip` | `68586e8117434dc80f7e7777ec5dfe80c60a090c17031b18ade70287e55bafdc` |
+
+**Phạm vi bến.** BlaBlaCar Bus ánh xạ Lyon Gerland (`XYL`) và Strasbourg L’Étoile (`XER`). Giữ nguyên ánh xạ Paris và Bruxelles. Trong kỳ kiểm tra, các bến Paris có chuyến với Lyon là Bercy (`XPB`), CDG (`CDG`), Orly (`ORY`), Massy (`MSY`) và Porte Maillot (`PPM`). Với Strasbourg, các bến có chuyến là Bercy và CDG. Sân bay Lyon (`LYS`) và Givors (`XGS`) thêm lựa chọn bến trên các chuyến đã có qua Gerland. ZIP Eurostar không có bến Lyon hoặc Strasbourg. Eurostar tiếp tục phục vụ Bruxelles–Paris theo ánh xạ hiện có.
+
+**Ma trận BlaBlaCar Bus.** Quét 35 ngày từ 03/12/2026 đến 06/01/2027. Mỗi ô ngày ghi số `trip_id` duy nhất / số phương án lên–xuống. Ngày tính theo giờ lên xe tại Pháp, kể cả chuyến có giờ GTFS sau 24:00. Chỉ đếm hai bến trên cùng chuyến theo đúng thứ tự, với quyền đón/trả hợp lệ và dịch vụ có chạy sau khi áp dụng `calendar_dates.txt`.
+
+| Chiều | 08/12 | 12/12 | 13/12 | Ngày có chuyến | Chuyến mẫu, ngày lên xe |
+|---|---:|---:|---:|---:|---|
+| Paris → Lyon | 2 / 4 | 6 / 9 | 6 / 9 | 34/35 | `2198569647`, 08/12, Bercy → Gerland |
+| Lyon → Paris | 3 / 6 | 6 / 9 | 6 / 9 | 34/35 | `7745493899`, 08/12, Gerland → Orly |
+| Paris → Strasbourg | 0 / 0 | 3 / 4 | 3 / 4 | 29/35 | `4837446290`, 12/12, Bercy → L’Étoile |
+| Strasbourg → Paris | 1 / 2 | 3 / 4 | 3 / 4 | 33/35 | `4976295700`, 08/12, L’Étoile → Bercy |
+| Lyon → Strasbourg | 1 / 1 | 1 / 1 | 1 / 1 | 23/35 | `4192617508`, 08/12, Gerland → L’Étoile |
+| Strasbourg → Lyon | 0 / 0 | 0 / 0 | 1 / 1 | 22/35 | `3102295406`, 13/12, L’Étoile → Gerland |
+
+Cả sáu chiều có chuyến trực tiếp trong kỳ quét. Các ô `0 / 0` là ngày trong kỳ lịch mà feed không có chuyến trực tiếp hợp lệ cho cặp bến đã chọn. Tra cứu phân biệt trường hợp này với ngoài kỳ lịch và thiếu ánh xạ.
+
+**Kiểm tra qua `find_transport(max_searches=0)`.** Sáu ca MVP khớp ma trận ngày đi và tính vé theo thành phố đến. Các ca 12–13/12 có số phương án đi/về lần lượt là 9/9 cho mỗi chiều Paris–Lyon, 4/4 cho mỗi chiều Paris–Strasbourg và 1/1 cho Lyon → Strasbourg. Ca Strasbourg → Lyon ngày 13–14/12 trả 1/0 vì ngày 14/12 không có chuyến trực tiếp Lyon → Strasbourg trong phạm vi bến đã chọn.
+
+| Ca hồi quy Bruxelles → Paris → Bruxelles | Phương án đi/về | Vé nội thành Paris |
+|---|---:|---|
+| 06–07/12/2026 | 60/55 | 26,60 € gồm phí thẻ, một người và năm lượt métro mỗi ngày |
+| 02–04/01/2027 | 54/53 | `unavailable`, tổng tiền `null` vì bảng giá cục bộ chưa có mức giá 2027 áp dụng được |
+
+**Kết quả WSL.** Nhóm GTFS, Transport và vé nội thành đạt **37/37**. Toàn bộ 12 module unittest offline đạt **216/216**, gồm cả `test_state` hiện diện trong checkout. Lần discovery ban đầu phát hiện `tests/test_api.py` là script kiểm tra Groq thật, nên lượt offline bỏ riêng script này. Các kết nối socket bị chặn và ghi nhận **0 lần thử kết nối**. Các ca Transport không gọi Tavily/Groq.
+
+##### Đề xuất phạm vi tuyến trước nghiệm thu
+
+Đề xuất tập trung MVP vào **Paris, Lyon và Strasbourg** làm cả điểm đi lẫn điểm đến. Ba thành phố tạo thành **3 cặp tuyến, 6 chiều**. Giữ Bruxelles → Paris → Bruxelles làm tuyến đã nghiệm thu và ca hồi quy. Với hành trình này, bảng giá nội thành vẫn dùng Paris. Chỉ cần thêm biểu phí Bruxelles khi mở cho khách chọn Bruxelles làm điểm đến. Phạm vi mới đang ở mức đề xuất, chưa đổi đầu vào hoặc cấu hình GTFS trong code.
+
+| Tuyến | Bằng chứng hiện có | Việc còn lại |
+|---|---|---|
+| Bruxelles ↔ Paris | Đã chạy qua `find_transport()` với hai feed thật. Ca tháng 1 có 54/53 phương án GTFS đi/về. | Giữ làm ca hồi quy. |
+| Paris ↔ Lyon, Paris ↔ Strasbourg, Lyon ↔ Strasbourg | ZIP BlaBlaCar Bus có bến ở cả ba thành phố. Bến Lyon có Gerland `XYL`, Saint-Exupéry `LYS` và Givors `XGS`. Strasbourg có L’Étoile `XER`. ZIP Eurostar đã kiểm tra chưa thấy Lyon hoặc Strasbourg trong `stop_times.txt`. | Kiểm tra cả 6 chiều trong lịch bus trước khi cam kết độ phủ. Chọn phạm vi bến, kiểm tra ngày chạy, thứ tự điểm dừng và quyền đón/trả trước khi thêm ánh xạ. |
+| Bruxelles ↔ Lyon và Bruxelles ↔ Strasbourg | Đã thấy bến xuất hiện theo cả hai thứ tự trên cùng chuyến trong ZIP bus. Việc kiểm tra này chưa lọc ngày dịch vụ hoặc quyền đón/trả. | Để sau nhóm tuyến chính. |
+
+1. **Kiểm tra offline trước.** Lập ma trận sáu chiều giữa Paris, Lyon và Strasbourg trên ngày mẫu nằm trong kỳ lịch. Ghi hãng, bến và số chuyến trực tiếp hợp lệ cho từng chiều. Bổ sung ánh xạ trong [`gtfs.py`](src/travel_planner/agents/gtfs.py) dựa trên kết quả, rồi phân biệt thiếu ánh xạ, ngoài kỳ lịch và không có chuyến phù hợp.
+2. **Kiểm tra hồi quy.** Chạy lại Bruxelles ↔ Paris và giá nội thành. Mốc đã chạy trên WSL là **198/198 test offline đạt**, cùng **8/8 ca nghiệm thu nội thành** ở trên. Chạy từ thư mục gốc repo WSL:
+
+   ```bash
+   PYTHONPATH=src:tests .venv/bin/python -m unittest \
+     test_agent_loop test_generate_itinerary test_gtfs test_models test_research \
+     test_search_models test_tavily_search test_tool_calling test_transport test_local_fares
+   ```
+
+3. **Đo live sau khi kiểm tra GTFS.** Bắt đầu với 3 hành trình khứ hồi, một hành trình cho mỗi cặp tuyến chính. Dự kiến **6 truy vấn Tavily Basic, 6 credit** nếu không retry. Kiểm tra quota trước/sau và đếm lượt Groq thực tế. Với từng chiều, ghi số nguồn đúng chiều, giá tuyến có link, giá khớp chuyến, lỗi và độ trễ. Lưu đầu ra Tavily/Groq để phát lại offline. Mẫu đầu dùng để đo độ phủ, chưa đủ để kết luận p95. Đợt live này chưa chạy.
+
+##### Phối hợp với Task 15–18
+
+**Workspace chung.** Antigravity đã xác nhận đọc được `src/travel_planner/transport_models.py` tại `/home/quy/projects/travel-planner` trong WSL, gồm trường `TransportResult.local_fare: LocalFareEstimate | None = None`. Hai bên có thể làm ngay trong checkout này.
+
+**Mốc Git chung cho Task 15.** Dùng commit `d5028264893af6a793bf275753ed89bdaf369ab5` (`d502826`) trong repo WSL. Commit chỉ gồm [model Transport](src/travel_planner/transport_models.py) và [test model](tests/test_transport_models.py). `research_models.py` đã có trong commit Task 13 và được kế thừa nguyên vẹn. Mốc này đủ để import và kiểm thử schema, còn luồng xử lý Transport thuộc phần triển khai Task 14 trong workspace.
+
+`LocalFareEstimate` và `LocalFarePurchase` vẫn là dataclass. Model yêu cầu `unavailable` có tổng `None`; `calculated` và `estimated` có tổng theo cent là số nguyên không âm. JSON lưu `purchases` và `source_urls` dưới dạng mảng, khi đọc lại khôi phục thành tuple. Bộ kiểm thử offline trên WSL đạt **201/201**, gồm ba test model mới. Chạy riêng bằng `PYTHONPATH=src:tests .venv/bin/python -m unittest test_transport_models`.
+
+- **Codex – Task 14:** phụ trách `find_transport()`, `TransportResult`, GTFS, giá liên thành và vé nội thành. Trao đổi với Antigravity trước khi đổi tên, kiểu, đơn vị hoặc ý nghĩa của trường mà Task 15 sử dụng.
+- **Antigravity – Task 15:** định nghĩa `TripState` và test trong file của Task 15. Import `TransportResult` từ `travel_planner.transport_models` để khai báo trường đề xuất `transport: TransportResult | None = None`. Task 16 mới nối Supervisor với `find_transport()`; Task 18 mới cộng tổng chi phí chuyến đi. [Kế hoạch các task](PLAN.md)
+
+| Trạng thái cần giữ khi đọc/ghi JSON của TripState | Ý nghĩa |
+|---|---|
+| `state.transport is None` | Chưa chạy Transport. |
+| Có `TransportResult`, `local_fare is None` | Kết quả chưa có trường tính vé nội thành, ví dụ JSON cũ. |
+| `local_fare.status == "unavailable"` | Đã tính nhưng thiếu dữ liệu. Giữ `total_cents=None` và `reason`. |
+| `local_fare.status == "estimated"` | Giữ tổng tiền và `assumption` để người dùng biết căn cứ ước tính. |
+| `local_fare.status == "calculated"`, `total_cents == 0` | Giá thực sự bằng 0, ví dụ đã truyền danh sách lượt đi rỗng. |
+
+**Kiểm thử bàn giao.** Codex dự kiến xuất ba fixture JSON từ `find_transport(max_searches=0)` tại `tests/fixtures/transport/{priced,unavailable,zero}.json`. Ba fixture bàn giao này chưa được tạo. Task 15 có thể dùng dữ liệu mẫu trong test để kiểm tra xuất/đọc lại `TripState` ngay, giữ các nguồn, giả định và lý do thiếu. `local_fare.total_cents` là tổng theo cent EUR cho cả nhóm, đã gồm phí thẻ. Với liên thành, `PriceInfo.amount` là `Decimal` theo `currency` và `unit` của nguồn, ví dụ `8.99 EUR per_person`. Giữ riêng giá tuyến trong `reference_prices` và trạng thái giá từng chuyến trong `outbound`/`inbound`.
+
+<a id="tripstate-task-15"></a>
+### 6.7. Task 15 — TripState, bàn giao ngày 06/12/2026
+
+- **Mốc nền:** triển khai trên commit schema chung `d502826` mà không sửa `research_models.py`, `transport_models.py` hay code agent của Task 13–14.
+- **Commit Task 15:** `d1b9b09cf9db0e23ccbd9ab9da62bdc385f76925` (`d1b9b09`), chỉ chạm 3 file (`src/travel_planner/models.py`, `src/travel_planner/state.py`, `tests/test_state.py`).
+- **File triển khai:**
+  - [`src/travel_planner/state.py`](src/travel_planner/state.py): định nghĩa `TripState`, `StateUpdate` (cùng `ConfigDict(extra="forbid")`), `TripState.from_saved_json()` và hàm thuần `apply_update(state, update) -> TripState`.
+  - [`src/travel_planner/models.py`](src/travel_planner/models.py): cập nhật `TravelPreferences.validate_departure_day` đọc `ValidationInfo.context` (`allow_past_departure=True`). Tạo mới `TravelPreferences` hoặc gọi `TripState.model_validate_json()` mặc định vẫn chặn ngày đi quá khứ; gọi `TripState.from_saved_json()` cho phép khôi phục state đã lưu từ ngày trước trong khi giữ nguyên toàn bộ ràng buộc khác.
+  - [`tests/test_state.py`](tests/test_state.py): 15 unit test offline dùng dữ liệu mẫu nội bộ (nhường đường dẫn `tests/fixtures/transport/` cho Codex).
+- **Quy ước cập nhật và bảo toàn trạng thái:**
+  - `apply_update()` không sửa `state`/`update` tại chỗ, cộng dồn `searches_used += searches_used_delta` (`ge=0`; trần 6 lượt do Supervisor ở Task 16 kiểm soát), gộp `errors` theo key đã strip khoảng trắng và chỉ ghi đè `research`/`transport` khi trường tương ứng trong `update` khác `None`.
+  - Xuất/đọc lại qua cả JSON (`model_dump_json` / `model_validate_json` / `from_saved_json`) và `dict` (`model_dump(mode="json")` / `model_validate`) giữ nguyên: `transport is None` (chưa chạy), `local_fare is None` (kết quả cũ), `unavailable` (`total_cents=None` + `reason`), `estimated` (`total_cents`, `support_fee_cents`, `assumption`), `calculated` (`0` và `> 0`), kiểu `tuple` của `purchases`/`source_urls`, kiểu `Decimal` của `PriceInfo.amount`, `UnverifiedTransportPrice` và `reference_prices`.
+- **Kiểm chứng trên WSL:**
+  - Chạy riêng không cần API key:
+    ```bash
+    GROQ_API_KEY= TAVILY_API_KEY= PYTHONPATH=src:tests .venv/bin/python -m unittest test_models test_transport_models test_state -v
+    ```
+    Kết quả: **64/64 pass** (`test_state`: **15/15**).
+  - Toàn bộ 12 module offline:
+    ```bash
+    PYTHONPATH=src:tests .venv/bin/python -m unittest \
+      test_agent_loop test_generate_itinerary test_gtfs test_models test_research \
+      test_search_models test_tavily_search test_tool_calling test_transport \
+      test_local_fares test_transport_models test_state
+    ```
+    Kết quả: **216/216 pass**.

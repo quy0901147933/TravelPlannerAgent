@@ -246,3 +246,26 @@ PYTHONPATH=src python generate_itinerary.py
 Dữ liệu nằm ở tests/fixtures/paris_sample.json. Script dùng JSON Schema ở chế độ strict=False, sau đó Pydantic kiểm tra JSON/schema và Python đối chiếu điểm đến, ngày, số lần xuất hiện cùng tên/địa điểm/thời lượng/chi phí hoạt động. Tổng chi phí chỉ gồm hoạt động; chưa bao gồm đầy đủ lưu trú, vận chuyển hoặc dự phòng.
 
 Không chạy discovery toàn bộ tests/ khi chỉ muốn kiểm thử offline: tests/test_api.py là script gọi mạng thủ công.
+
+## Feed GTFS cho Task 14
+
+Giữ nguyên hai ZIP lịch tĩnh trong `data/gtfs/` ở thư mục gốc repo. Các ZIP là dữ liệu cục bộ dùng lại qua nhiều lượt tìm. Tải hoặc cập nhật feed riêng trước khi chạy agent. Luồng dự kiến của `find_transport(..., max_searches=0)` sẽ chỉ đọc feed đã có trên máy.
+
+| File cục bộ | Kỳ lịch công bố của bản đã tải | Giấy phép và nguồn |
+| --- | --- | --- |
+| `data/gtfs/eurostar.zip` | 03/12/2026–02/03/2027 | Licence Ouverte 2.0. [Eurostar](https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel?locale=fr) |
+| `data/gtfs/blablacar-bus.zip` | 03/12/2026–06/01/2027 | ODbL và điều kiện sử dụng trên trang nguồn. [BlaBlaCar Bus](https://transport.data.gouv.fr/datasets/blablacar-bus-horaires-theoriques-et-temps-reel-du-reseau-europeen?locale=fr) |
+
+Bản dùng để chuẩn bị nghiệm thu được tải ngày **04/12/2026 theo giờ Việt Nam**. Cả hai ngày 02/01/2027 và 04/01/2027 nằm trong kỳ lịch. Cần tra từng chuyến trong feed để xác nhận lịch của tuyến Bruxelles–Paris. SHA-256 của hai bản đã kiểm tra:
+
+```text
+68586e8117434dc80f7e7777ec5dfe80c60a090c17031b18ade70287e55bafdc  eurostar.zip
+12938cae1ac2658e4dbbc9e5dafd1512ef73126f59d7d9ac35b9ce81e76f18ac  blablacar-bus.zip
+```
+
+### Cập nhật feed
+
+1. Trên từng trang nguồn, chọn **Télécharger** ở mục **Données statiques** và lưu bản mới với tên tạm.
+2. Từ repo WSL, dùng `unzip -t` trên file mới để kiểm tra ZIP. Dùng `unzip -l` để kiểm tra có `agency.txt`, `routes.txt`, `trips.txt`, `stops.txt`, `stop_times.txt` và ít nhất một trong hai file `calendar.txt`, `calendar_dates.txt`.
+3. Kiểm tra kỳ lịch công bố và ngày cần tra. Nếu file tải về bị lỗi hoặc thiếu dữ liệu, giữ bản cũ. Khi bản mới hợp lệ, thay đúng ZIP của hãng trong `data/gtfs/`.
+4. Ghi lại URL nguồn, thời điểm tải kèm múi giờ, mã phiên bản nếu có và SHA-256. Trong WSL, chạy `sha256sum data/gtfs/eurostar.zip data/gtfs/blablacar-bus.zip`. Ghi lại hai hash trong kết quả nghiệm thu để đối chiếu đúng bộ dữ liệu.

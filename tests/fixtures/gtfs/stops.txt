@@ -1,0 +1,6 @@
+stop_id,stop_name,parent_station
+BRU,Bruxelles-Midi,
+BRU1,Bruxelles-Midi platform 1,BRU
+BRN,Brussels North,
+PAR,Paris Nord,
+PAR2,Paris Bercy,

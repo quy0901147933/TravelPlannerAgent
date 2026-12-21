@@ -16,11 +16,18 @@ SEARCH_TRAVEL_TOOL = {
 }
 
 
-def send_groq_turn(client, messages, *, allow_tool: bool, final_system_prompt=None):
-    tool_options = {}
+
+def send_groq_turn(client, messages, *, allow_tool: bool, final_system_prompt=None,
+                   json_object=False, response_format=None, temperature=None,
+                   reasoning_effort=None, max_completion_tokens=None):
+    request_options = {}
     if allow_tool:
-        tool_options = {"tools": [SEARCH_TRAVEL_TOOL], "tool_choice": "auto"}
+        request_options = {"tools": [SEARCH_TRAVEL_TOOL], "tool_choice": "auto"}
     else:
+        if response_format is not None:
+            request_options = {"response_format": response_format}
+        elif json_object:
+            request_options = {"response_format": {"type": "json_object"}}
         messages = [
             {
                 "role": "system",
@@ -32,11 +39,17 @@ def send_groq_turn(client, messages, *, allow_tool: bool, final_system_prompt=No
             },
             *messages,
         ]
+    for name, value in (
+        ("temperature", temperature), ("reasoning_effort", reasoning_effort),
+        ("max_completion_tokens", max_completion_tokens),
+    ):
+        if value is not None:
+            request_options[name] = value
     response = client.chat.completions.create(
         model="openai/gpt-oss-20b",
         messages=messages,
         timeout=20.0,
-        **tool_options,
+        **request_options,
     )
     if not response.choices or response.choices[0].message is None:
         raise ValueError("Groq returned no message.")

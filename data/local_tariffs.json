@@ -1,0 +1,609 @@
+{
+  "schema_version": 1,
+  "currency": "EUR",
+  "checked_on": "2026-12-05",
+  "scope": "Adult full fares for urban travel. Support fees use the documented physical purchase option and are added once per new support. An open end date means no end date was published in the cited source.",
+  "cities": {
+    "Paris": {
+      "operator": "Île-de-France Mobilités",
+      "timezone": "Europe/Paris",
+      "fares": [
+        {
+          "fare_id": "metro_train_rer",
+          "name": "Ticket Métro-Train-RER",
+          "price_cents": 255,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "modes": [
+            "metro",
+            "urban_train",
+            "rer"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 120
+          },
+          "rides": 1,
+          "support": {
+            "name": "Navigo Easy",
+            "first_purchase_cents": 200,
+            "charged_per": "new_support",
+            "source_url": "https://www.iledefrance-mobilites.fr/titres-et-tarifs/supports/passe-navigo-easy"
+          },
+          "effective_from": "2026-01-01",
+          "effective_to": "2026-12-31",
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.iledefrance-mobilites.fr/tarifs-titre-de-transport-en-commun-2026",
+            "https://www.iledefrance-mobilites.fr/correspondance-voie-publique"
+          ],
+          "notes": "Airport rail stations excluded. Transfers within the permitted network."
+        },
+        {
+          "fare_id": "bus_tram",
+          "name": "Ticket Bus-Tram",
+          "price_cents": 205,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "modes": [
+            "bus",
+            "tram"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 90
+          },
+          "rides": 1,
+          "support": {
+            "name": "Navigo Easy",
+            "first_purchase_cents": 200,
+            "charged_per": "new_support",
+            "source_url": "https://www.iledefrance-mobilites.fr/titres-et-tarifs/supports/passe-navigo-easy"
+          },
+          "effective_from": "2026-01-01",
+          "effective_to": "2026-12-31",
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.iledefrance-mobilites.fr/tarifs-titre-de-transport-en-commun-2026",
+            "https://www.iledefrance-mobilites.fr/correspondance-voie-publique"
+          ],
+          "notes": "Surface-network transfers; airport-specific services may be excluded."
+        },
+        {
+          "fare_id": "navigo_day",
+          "name": "Navigo Jour",
+          "price_cents": 1230,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "modes": [
+            "metro",
+            "urban_train",
+            "rer",
+            "bus",
+            "tram"
+          ],
+          "validity": {
+            "kind": "calendar_days",
+            "days": 1
+          },
+          "rides": null,
+          "support": {
+            "name": "Navigo Easy",
+            "first_purchase_cents": 200,
+            "charged_per": "new_support",
+            "source_url": "https://www.iledefrance-mobilites.fr/titres-et-tarifs/supports/passe-navigo-easy"
+          },
+          "effective_from": "2026-01-01",
+          "effective_to": "2026-12-31",
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.iledefrance-mobilites.fr/tarifs-titre-de-transport-en-commun-2026",
+            "https://www.iledefrance-mobilites.fr/titres-et-tarifs/detail/forfait-navigo-jour"
+          ],
+          "notes": "Airport trips excluded."
+        },
+        {
+          "fare_id": "navigo_week",
+          "name": "Navigo Semaine toutes zones",
+          "price_cents": 3240,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "modes": [
+            "metro",
+            "urban_train",
+            "rer",
+            "bus",
+            "tram"
+          ],
+          "validity": {
+            "kind": "calendar_week",
+            "starts_on": "monday"
+          },
+          "rides": null,
+          "support": {
+            "name": "Navigo Découverte",
+            "first_purchase_cents": 500,
+            "charged_per": "new_support",
+            "source_url": "https://www.iledefrance-mobilites.fr/titres-et-tarifs/supports/passe-navigo-decouverte"
+          },
+          "effective_from": "2026-01-01",
+          "effective_to": "2026-12-31",
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.iledefrance-mobilites.fr/tarifs-titre-de-transport-en-commun-2026",
+            "https://www.iledefrance-mobilites.fr/titres-et-tarifs/detail/forfait-navigo-semaine"
+          ],
+          "notes": "Some dedicated airport services are excluded. Check purchase windows and support eligibility."
+        }
+      ],
+      "pending_tariffs": [
+        {
+          "year": 2027,
+          "status": "proposed",
+          "scheduled_vote_on": "2026-12-09",
+          "source_url": "https://presse.iledefrance-mobilites.fr/des-nouveaux-tarifs-en-2027-pour-continuer-a-investir-sur-le-reseau/?lang=fr"
+        }
+      ]
+    },
+    "Lyon": {
+      "operator": "TCL",
+      "timezone": "Europe/Paris",
+      "fares": [
+        {
+          "fare_id": "single",
+          "name": "1 voyage",
+          "price_cents": 210,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2"
+          ],
+          "modes": [
+            "metro",
+            "tram",
+            "bus",
+            "funicular"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 60
+          },
+          "rides": 1,
+          "support": {
+            "name": "Ticket rechargeable",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.tcl.fr/titres-et-tarifs/les-supports-des-titres-de-transports/ticket-rechargeable"
+          },
+          "effective_from": "2026-09-01",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.tcl.fr/titres-et-tarifs/tarification-tcl/les-voyages-occasionnels"
+          ]
+        },
+        {
+          "fare_id": "ten_rides",
+          "name": "10 voyages plein tarif",
+          "price_cents": 2050,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2"
+          ],
+          "modes": [
+            "metro",
+            "tram",
+            "bus",
+            "funicular"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 60
+          },
+          "rides": 10,
+          "support": {
+            "name": "Ticket rechargeable",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.tcl.fr/titres-et-tarifs/les-supports-des-titres-de-transports/ticket-rechargeable"
+          },
+          "effective_from": "2026-09-01",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.tcl.fr/titres-et-tarifs/tarification-tcl/les-voyages-occasionnels",
+            "https://www.tcl.fr/sites/default/files/timetable/timetable-C5-fiche_horaire_rentree-20261030034552.pdf#page=1"
+          ],
+          "notes": "Duration applies per validated ride."
+        },
+        {
+          "fare_id": "pass_24h",
+          "name": "Pass 24h",
+          "price_cents": 710,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2"
+          ],
+          "modes": [
+            "metro",
+            "tram",
+            "bus",
+            "funicular"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 1440
+          },
+          "rides": null,
+          "support": {
+            "name": "Ticket rechargeable",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.tcl.fr/titres-et-tarifs/les-supports-des-titres-de-transports/ticket-rechargeable"
+          },
+          "effective_from": "2026-09-01",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.tcl.fr/sites/default/files/2026-05/TCL_Campagne_Unification_Guide_Tarifaire_Mai2026_W.pdf#page=18",
+            "https://www.tcl.fr/titres-et-tarifs/tous-les-titres-et-abonnements/pass-24h?trip-zone=433"
+          ],
+          "notes": "Excludes stadium shuttles and Navigône."
+        },
+        {
+          "fare_id": "pass_48h",
+          "name": "Pass 48h",
+          "price_cents": 1320,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2"
+          ],
+          "modes": [
+            "metro",
+            "tram",
+            "bus",
+            "funicular"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 2880
+          },
+          "rides": null,
+          "support": {
+            "name": "Ticket rechargeable",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.tcl.fr/titres-et-tarifs/les-supports-des-titres-de-transports/ticket-rechargeable"
+          },
+          "effective_from": "2026-09-01",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.tcl.fr/sites/default/files/2026-05/TCL_Campagne_Unification_Guide_Tarifaire_Mai2026_W.pdf#page=18",
+            "https://www.tcl.fr/titres-et-tarifs/tous-les-titres-et-abonnements/pass-48h?trip-zone=433"
+          ],
+          "notes": "Excludes stadium shuttles and Navigône."
+        },
+        {
+          "fare_id": "pass_72h",
+          "name": "Pass 72h",
+          "price_cents": 1850,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2"
+          ],
+          "modes": [
+            "metro",
+            "tram",
+            "bus",
+            "funicular"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 4320
+          },
+          "rides": null,
+          "support": {
+            "name": "Ticket rechargeable",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.tcl.fr/titres-et-tarifs/les-supports-des-titres-de-transports/ticket-rechargeable"
+          },
+          "effective_from": "2026-09-01",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.tcl.fr/sites/default/files/2026-05/TCL_Campagne_Unification_Guide_Tarifaire_Mai2026_W.pdf#page=18",
+            "https://www.tcl.fr/titres-et-tarifs/tous-les-titres-et-abonnements/pass-72h?trip-zone=433"
+          ],
+          "notes": "Excludes stadium shuttles and Navigône."
+        },
+        {
+          "fare_id": "seven_days",
+          "name": "Abonnement 7 jours",
+          "price_cents": 2320,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "1",
+            "2"
+          ],
+          "modes": [
+            "metro",
+            "tram",
+            "bus",
+            "funicular"
+          ],
+          "validity": {
+            "kind": "days_from_first_validation",
+            "days": 7
+          },
+          "rides": null,
+          "support": {
+            "name": "Ticket rechargeable",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.tcl.fr/titres-et-tarifs/les-supports-des-titres-de-transports/ticket-rechargeable"
+          },
+          "effective_from": "2026-09-01",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.tcl.fr/titres-et-tarifs/tous-les-titres-et-abonnements/7-jours?trip-zone=433"
+          ]
+        }
+      ]
+    },
+    "Strasbourg": {
+      "operator": "CTS",
+      "timezone": "Europe/Paris",
+      "fares": [
+        {
+          "fare_id": "single",
+          "name": "Aller simple",
+          "price_cents": 190,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "eurometropole_de_strasbourg"
+          ],
+          "modes": [
+            "bus",
+            "tram",
+            "coach_fluo_67"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 60
+          },
+          "rides": 1,
+          "support": {
+            "name": "Billet Sans Contact",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=2"
+          },
+          "effective_from": "2025-10-15",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=5"
+          ],
+          "notes": "One-way, with permitted transfers."
+        },
+        {
+          "fare_id": "solo_24h",
+          "name": "24H SOLO",
+          "price_cents": 460,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "eurometropole_de_strasbourg"
+          ],
+          "modes": [
+            "bus",
+            "tram",
+            "coach_fluo_67"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 1440
+          },
+          "rides": null,
+          "support": {
+            "name": "Billet Sans Contact",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=2"
+          },
+          "effective_from": "2025-10-15",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=5"
+          ]
+        },
+        {
+          "fare_id": "trio_24h",
+          "name": "24H TRIO",
+          "price_cents": 1020,
+          "passengers": {
+            "min": 1,
+            "max": 3,
+            "travel_together": true
+          },
+          "zones": [
+            "eurometropole_de_strasbourg"
+          ],
+          "modes": [
+            "bus",
+            "tram",
+            "coach_fluo_67"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 1440
+          },
+          "rides": null,
+          "support": {
+            "name": "Billet Sans Contact",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=2"
+          },
+          "effective_from": "2025-10-15",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=5",
+            "https://www.cts-strasbourg.eu/fr/acheter/nos-titres/titres-occasionnels/24h-trio/"
+          ]
+        },
+        {
+          "fare_id": "solo_72h",
+          "name": "72H SOLO",
+          "price_cents": 1020,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "eurometropole_de_strasbourg"
+          ],
+          "modes": [
+            "bus",
+            "tram",
+            "coach_fluo_67"
+          ],
+          "validity": {
+            "kind": "from_first_validation",
+            "minutes": 4320
+          },
+          "rides": null,
+          "support": {
+            "name": "Billet Sans Contact",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=2"
+          },
+          "effective_from": "2025-10-15",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=5",
+            "https://www.cts-strasbourg.eu/fr/acheter/nos-titres/titres-occasionnels/72h-solo/"
+          ]
+        },
+        {
+          "fare_id": "pass_3_days",
+          "name": "PASS 3 JOURS",
+          "price_cents": 1020,
+          "passengers": {
+            "min": 1,
+            "max": 1,
+            "travel_together": false
+          },
+          "zones": [
+            "eurometropole_de_strasbourg"
+          ],
+          "modes": [
+            "bus",
+            "tram",
+            "coach_fluo_67"
+          ],
+          "validity": {
+            "kind": "calendar_days_from_first_validation",
+            "days": 3
+          },
+          "rides": null,
+          "support": {
+            "name": "Billet Sans Contact",
+            "first_purchase_cents": 20,
+            "charged_per": "new_support",
+            "source_url": "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=2"
+          },
+          "effective_from": "2025-10-15",
+          "effective_to": null,
+          "checked_on": "2026-12-05",
+          "source_urls": [
+            "https://www.cts-strasbourg.eu/export/sites/default/.galleries/Documents/CGVU-CTS-JANVIER-2026.pdf#page=5"
+          ]
+        }
+      ]
+    }
+  }
+}

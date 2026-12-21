@@ -1,0 +1,11 @@
+route_id,service_id,trip_id
+route,saturday,regular
+route,monday,reverse
+route,saturday,second-station
+route,exception-only,added
+route,removed,cancelled
+route,friday,overnight
+route,saturday,no-boarding
+route,saturday,no-alighting
+route,saturday,wrong-direction
+route,saturday,conditional-pickup
