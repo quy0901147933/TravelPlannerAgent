@@ -4,8 +4,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
-from playwright.sync_api import Error as PlaywrightError
-
 from travel_planner.browser.controller import BrowserController, SessionState
 
 
@@ -84,7 +82,7 @@ class TestBrowserController(unittest.TestCase):
         self.assertEqual(self.controller.state, SessionState.NEW)
 
     def test_failed_open_closes_resources(self):
-        with self.assertRaisesRegex(PlaywrightError, "net::ERR_FAILED"):
+        with self.assertRaisesRegex(RuntimeError, "FIXTURE_LOAD_FAILED"):
             self.controller.open_fixture(self.url.replace("search.html", "missing.html"))
         self.assertEqual(self.controller.state, SessionState.CLOSED)
         self.assertFalse(self.controller.tab_open)

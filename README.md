@@ -270,7 +270,7 @@ Bản dùng để chuẩn bị nghiệm thu được tải ngày **04/12/2026 th
 3. Kiểm tra kỳ lịch công bố và ngày cần tra. Nếu file tải về bị lỗi hoặc thiếu dữ liệu, giữ bản cũ. Khi bản mới hợp lệ, thay đúng ZIP của hãng trong `data/gtfs/`.
 4. Ghi lại URL nguồn, thời điểm tải kèm múi giờ, mã phiên bản nếu có và SHA-256. Trong WSL, chạy `sha256sum data/gtfs/eurostar.zip data/gtfs/blablacar-bus.zip`. Ghi lại hai hash trong kết quả nghiệm thu để đối chiếu đúng bộ dữ liệu.
 
-## Browser Controller B02
+## Browser Controller B02–B04
 
 Trong Ubuntu WSL, cài bằng môi trường ảo của dự án:
 
@@ -282,7 +282,7 @@ Trong Ubuntu WSL, cài bằng môi trường ảo của dự án:
 Nếu Chromium báo thiếu thư viện hệ thống, chạy `.venv/bin/python -m playwright install-deps chromium` với quyền quản trị WSL. Bật WSLg để chạy Chromium có cửa sổ.
 
 ```bash
-PYTHONPATH=src:.:tests BROWSER_TEST_HEADED=1 .venv/bin/python -B -m unittest -v test_browser_controller
+PYTHONPATH=src:.:tests BROWSER_TEST_HEADED=1 .venv/bin/python -B -m unittest -v test_browser_controller test_browser_integration
 ```
 
-Bỏ `BROWSER_TEST_HEADED=1` để chạy headless. Bài test mở HTML mẫu qua máy chủ HTTP loopback với cổng riêng. Controller giữ phiên mở sau `stop()` và `handoff()`, đồng thời khóa các thao tác agent. Giữ đối tượng Controller sống trong lúc người dùng tiếp quản và gọi `close()` khi kết thúc. B02 chỉ mở URL fixture đã cấu hình trên `127.0.0.1`. Việc nối Observe và Policy vào trình duyệt thuộc bước tích hợp Chặng 1.
+Bỏ `BROWSER_TEST_HEADED=1` để chạy headless. Bài test mở HTML mẫu qua máy chủ HTTP loopback với cổng riêng. Controller giữ phiên mở sau `stop()` và `handoff()`, đồng thời khóa các thao tác agent. Giữ đối tượng Controller sống trong lúc người dùng tiếp quản và gọi `close()` khi kết thúc. Controller mở URL fixture đã cấu hình trên `127.0.0.1`. Dùng `observe(tab_id)` để lấy trạng thái đã lọc, rồi truyền một `BrowserAction` có cùng tab và snapshot vào `act()`. Sau khi Controller xử lý thao tác được cấp quyền, lấy snapshot mới trước khi đề xuất bước kế tiếp. Cấu hình `allowed_paths` khi ca kiểm thử cần điều hướng sang đường dẫn fixture khác trên cùng cổng. Các yêu cầu điều hướng được kiểm tra từng đích chuyển hướng trước khi tải. Trang chỉ chạy với fixture loopback ở mốc này.
