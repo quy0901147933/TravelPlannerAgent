@@ -29,9 +29,11 @@ Chặng 1 có thể làm song song từ mốc Git chung. Codex phụ trách B01�
 ### Chặng 1 — Trình duyệt và giới hạn quyền
 
 - [ ] **B01 — Kiểm tra link thủ công.** Chọn một ngày tương lai, Bruxelles → Paris, 2 người lớn trên BlaBlaCar Bus và một khách sạn tại Paris. Mở lại từng URL trong cửa sổ riêng tư. Ghi rõ trang giữ được chuyến/cơ sở, ngày, số khách hay chỉ giữ trong tab cũ.
-- [ ] **B02 — Browser Controller.** Cài và khóa phiên bản Playwright trong môi trường dự án. Mở trang mẫu ở cửa sổ riêng, thử dừng, chuyển quyền và đóng phiên. Khi bàn giao, tab vẫn mở và agent ngừng thao tác.
+- [x] **B02 — Browser Controller.** Cài và khóa phiên bản Playwright trong môi trường dự án. Mở trang mẫu ở cửa sổ riêng, thử dừng, chuyển quyền và đóng phiên. Khi bàn giao, tab vẫn mở và agent ngừng thao tác.
 - [ ] **B03 — Observe.** Đọc vai trò, nhãn, giá trị và trạng thái các ô, nút, thẻ kết quả. Trên trang mẫu, phân biệt được ô đi/về và hai chuyến có giá khác nhau. Loại dữ liệu nhạy cảm trước khi gửi model hoặc ghi log.
 - [ ] **B04 — Kiểm soát quyền.** Python chỉ cho phép tab, tên miền, trường và thao tác tra cứu đã định. Kiểm tra cả chuyển hướng. Thử trang chứa chỉ dẫn giả, nút thanh toán và URL ngoài phạm vi. Mọi hành động vượt quyền phải bị chặn.
+
+Kết quả B01–B02 được ghi trong [SPEC.md](SPEC.md#browser-agent--kiểm-tra-b01b02).
 
 ### Chặng 2 — Vòng lặp và ca BlaBlaCar đầu tiên
 

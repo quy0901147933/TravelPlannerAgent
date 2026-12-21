@@ -963,3 +963,16 @@ Cả sáu chiều có chuyến trực tiếp trong kỳ quét. Các ô `0 / 0` l
       test_local_fares test_transport_models test_state
     ```
     Kết quả: **216/216 pass**.
+
+## Browser Agent — kiểm tra B01–B02
+
+Thử trên Ubuntu 22.04 WSL và Chromium 143 có cửa sổ vào 21–22/12/2026 theo giờ Việt Nam. Mỗi lần mở lại dùng một BrowserContext riêng tư mới, không mang cookie, storage hay trạng thái tab trước đó. Điều khiển biểu mẫu qua giao diện website. Luồng kiểm tra dừng trước đặt chỗ và thanh toán.
+
+| Ca | Tab tra cứu | Phiên riêng tư mới | Kết luận |
+| --- | --- | --- | --- |
+| [BlaBlaCar Bus Bruxelles → Paris](https://www.blablacar.fr/bus/routes/bruxelles-1/paris-2), mục tiêu 23/12/2026, 2 người lớn | Trang tuyến hiển thị Bruxelles → Paris. Bộ chọn khách ban đầu bị vô hiệu hóa. Khi bộ chọn đã bật, khung xác minh CAPTCHA chặn tương tác với lịch. | Mở riêng URL một thẻ BlaBlaCar Bus từ danh sách mặc định, mã 50326, ngày 22/12/2026, Bruxelles Midi → Paris Bercy. Hai phiên sạch trả HTTP 403 trên `/trip`. | Trang tuyến giữ hai thành phố. Chưa xác minh được link của ca 23/12 cho 2 người lớn hoặc liệu tab cũ giữ đủ trạng thái. HTTP 403 không đủ căn cứ kết luận URL mất dữ liệu hay chuyến hết chỗ. B01 còn mở cho ca bus. |
+| [ibis Paris Gare de Lyon Ledru Rollin](https://all.accor.com/hotel/1937/index.en.shtml), 23–25/12/2026, 2 người lớn, 1 phòng | Chọn ngày và khách trong biểu mẫu, bấm See rates. Trang kết quả hiển thị đúng khách sạn, hai ngày, 2 đêm, 2 người và 1 phòng. | URL tạo từ biểu mẫu và bản đã bỏ tham số token đều hiển thị đúng các giá trị trên sau khi tải xong. URL giới thiệu khách sạn chỉ xác nhận đúng cơ sở. | Link kết quả giữ được cơ sở, ngày và số khách ở lần thử này. [Bản URL đã thử sau khi bỏ token](https://all.accor.com/booking/en/accor/hotel/1937?dateIn=2026-12-23&nights=2&compositions=2&stayplus=false&snu=false&accessibleRooms=false&hideWDR=false&productCode=null&hideHotelDetails=true). |
+
+**B02 đạt trên trang mẫu.** Playwright 1.57.0 được khóa trong `requirements.txt`. Ba test có cửa sổ đạt, gồm mở trang rồi dừng, chuyển quyền, đóng phiên, kiểm tra URL ngoài phạm vi và dọn phiên khi tải lỗi. Ca chuyển quyền xác nhận Controller từ chối thao tác agent và bài test vẫn điền 2 người lớn, bấm tìm trên đúng tab. Hồi quy headless đạt 219 test offline, loại `test_api.py` dành cho gọi API thật. WSL của lần chạy nạp libnspr4, libnss3 và libasound2 từ thư mục cache người dùng. B02 hiện giới hạn ở fixture loopback. Thực thi Observe/Policy trên cùng Controller sẽ được kiểm tra khi tích hợp.
+
+**B03–B04 kiểm thử độc lập trên worktree Antigravity.** Mốc xuất phát `4445bcb`, branch `antigravity/browser-observe-policy`. Codex chạy lại 16/16 test riêng và 232/232 test offline trên worktree đó. Bộ test gồm Observe qua Chromium với trang mẫu, lọc dữ liệu và policy từ chối yêu cầu ngoài phạm vi. Harness loopback xác nhận đích bị cấm không nhận request từ luồng redirect thử nghiệm. Sáu file mới nằm ở worktree Antigravity. Khi tích hợp, dùng `observe_page()` để lấy observation và bản đồ target nội bộ, `evaluate_action()` để kiểm tra thao tác, và `preflight_navigate_with_policy()` để kiểm tra từng hop trước khi fetch. Cần xác minh lại toàn bộ chuỗi này trong Controller trước khi nghiệm thu Chặng 1.

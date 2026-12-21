@@ -269,3 +269,20 @@ Bản dùng để chuẩn bị nghiệm thu được tải ngày **04/12/2026 th
 2. Từ repo WSL, dùng `unzip -t` trên file mới để kiểm tra ZIP. Dùng `unzip -l` để kiểm tra có `agency.txt`, `routes.txt`, `trips.txt`, `stops.txt`, `stop_times.txt` và ít nhất một trong hai file `calendar.txt`, `calendar_dates.txt`.
 3. Kiểm tra kỳ lịch công bố và ngày cần tra. Nếu file tải về bị lỗi hoặc thiếu dữ liệu, giữ bản cũ. Khi bản mới hợp lệ, thay đúng ZIP của hãng trong `data/gtfs/`.
 4. Ghi lại URL nguồn, thời điểm tải kèm múi giờ, mã phiên bản nếu có và SHA-256. Trong WSL, chạy `sha256sum data/gtfs/eurostar.zip data/gtfs/blablacar-bus.zip`. Ghi lại hai hash trong kết quả nghiệm thu để đối chiếu đúng bộ dữ liệu.
+
+## Browser Controller B02
+
+Trong Ubuntu WSL, cài bằng môi trường ảo của dự án:
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m playwright install chromium
+```
+
+Nếu Chromium báo thiếu thư viện hệ thống, chạy `.venv/bin/python -m playwright install-deps chromium` với quyền quản trị WSL. Bật WSLg để chạy Chromium có cửa sổ.
+
+```bash
+PYTHONPATH=src:.:tests BROWSER_TEST_HEADED=1 .venv/bin/python -B -m unittest -v test_browser_controller
+```
+
+Bỏ `BROWSER_TEST_HEADED=1` để chạy headless. Bài test mở HTML mẫu qua máy chủ HTTP loopback với cổng riêng. Controller giữ phiên mở sau `stop()` và `handoff()`, đồng thời khóa các thao tác agent. Giữ đối tượng Controller sống trong lúc người dùng tiếp quản và gọi `close()` khi kết thúc. B02 chỉ mở URL fixture đã cấu hình trên `127.0.0.1`. Việc nối Observe và Policy vào trình duyệt thuộc bước tích hợp Chặng 1.
