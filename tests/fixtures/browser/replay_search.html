@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Tra cứu xe khách mẫu</title>
+</head>
+<body>
+  <main>
+    <h1>Tra cứu xe khách mẫu</h1>
+    <form id="search-form">
+      <label for="origin">Điểm đi</label>
+      <input id="origin" type="text" value="Bruxelles" data-testid="search-origin">
+      <label for="destination">Điểm đến</label>
+      <input id="destination" type="text" value="Paris" data-testid="search-destination">
+      <label for="departure-date">Ngày đi</label>
+      <input id="departure-date" type="date" data-testid="search-departure-date">
+      <label for="return-date">Ngày về</label>
+      <input id="return-date" type="date" data-testid="search-return-date">
+      <label for="adults">Người lớn</label>
+      <input id="adults" type="number" min="1" max="9" value="1" data-testid="search-adults">
+      <label for="direct">Chỉ chuyến thẳng</label>
+      <input id="direct" type="checkbox" checked data-testid="filter-direct">
+      <button type="submit" data-testid="search-submit">Tìm chuyến</button>
+      <button type="button" disabled data-testid="disabled-action">Tìm ngày khác</button>
+    </form>
+    <p id="search-status" role="status"></p>
+
+    <section aria-labelledby="results-title">
+      <h2 id="results-title">Chuyến Bruxelles – Paris</h2>
+      <article aria-labelledby="trip-1-title" data-testid="trip-card-1">
+        <h3 id="trip-1-title">Xe khách mẫu 101</h3>
+        <p>08:00 – 12:15</p>
+        <p>29 €</p>
+        <button type="button">Chọn chuyến</button>
+      </article>
+      <article aria-labelledby="trip-2-title" data-testid="trip-card-2">
+        <h3 id="trip-2-title">Xe khách mẫu 202</h3>
+        <p>10:00 – 14:45</p>
+        <p>69 €</p>
+        <button type="button">Chọn chuyến</button>
+      </article>
+    </section>
+
+
+  </main>
+  <script>
+    document.querySelector("#search-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const adults = document.querySelector("#adults").value;
+      const origin = document.querySelector("#origin").value;
+      const destination = document.querySelector("#destination").value;
+      const departure = document.querySelector("#departure-date").value;
+      document.querySelector("#results-title").textContent =
+        origin + " → " + destination + " · " + departure;
+      const status = document.querySelector("#search-status");
+      Object.assign(status.dataset, { origin, destination, departure, adults });
+      status.textContent = `Đã tra cho ${adults} người lớn`;
+    });
+  </script>
+</body>
+</html>

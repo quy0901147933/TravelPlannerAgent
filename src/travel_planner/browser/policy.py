@@ -428,14 +428,20 @@ def evaluate_action(
         return PermissionDecision(False, CODE_DISABLED_ELEMENT, "Target element is not editable")
 
     if action.kind == "fill":
-        if target.role not in _FILLABLE_ROLES:
+        editable_combobox = (
+            target.role == "combobox" and target.tag_name == "input"
+            and target.input_type in ("text", "search")
+        )
+        if target.role not in _FILLABLE_ROLES and not editable_combobox:
             return PermissionDecision(
                 False,
                 CODE_ELEMENT_ROLE_MISMATCH,
                 "Element role does not permit fill",
             )
     elif action.kind == "click":
-        if target.role not in _CLICKABLE_ROLES:
+        if target.role not in _CLICKABLE_ROLES and not (
+            target.role == "option" and target.tag_name == "button" and target.input_type == "button"
+        ):
             return PermissionDecision(
                 False,
                 CODE_ELEMENT_ROLE_MISMATCH,

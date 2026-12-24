@@ -1,8 +1,13 @@
 import json
+import os
 from datetime import datetime
 
 from .integrations.groq_tool_calling import send_groq_turn
-from .integrations.tavily_search import search_travel_info
+from .integrations.tavily_search import search_travel_info as _search_tavily
+
+
+def search_travel_info(query: str, max_results: int = 3):
+    return _search_tavily(query=query, max_results=max_results, api_key=os.environ.get("TAVILY_API_KEY", ""))
 
 
 def answer_travel_question(client, question: str):

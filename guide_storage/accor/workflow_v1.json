@@ -1,0 +1,22 @@
+{
+  "provider": "accor",
+  "version": 1,
+  "steps": [
+    {
+      "action": "check_in",
+      "learned_by": "groq"
+    },
+    {
+      "action": "check_out",
+      "learned_by": "groq"
+    },
+    {
+      "action": "party",
+      "learned_by": "groq"
+    },
+    {
+      "action": "submit",
+      "learned_by": "groq"
+    }
+  ]
+}

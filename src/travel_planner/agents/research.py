@@ -5,7 +5,6 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from functools import partial
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -70,6 +69,23 @@ _STAY_TERMS = (
 )
 
 
+def _send_research_turn(client, messages, *, allow_tool: bool):
+    if allow_tool:
+        return send_groq_turn(client, messages, allow_tool=True)
+
+    # Final synthesis uses the data from the search without the tool-call
+    # history, which can prompt Groq to issue a call after the budget expires.
+    trip = next(message["content"] for message in messages if message["role"] == "user")
+    evidence = [json.loads(message["content"]) for message in messages if message["role"] == "tool"]
+    final_messages = [
+        {"role": "system", "content": RESEARCH_SYSTEM_PROMPT},
+        {"role": "user", "content": json.dumps({"trip": trip, "search_results": evidence}, ensure_ascii=False)},
+    ]
+    return send_groq_turn(
+        client, final_messages, allow_tool=False, final_system_prompt=RESEARCH_FINAL_PROMPT, json_object=True,
+    )
+
+
 def research_trip(
     client, preferences: TravelPreferences, *, max_searches: int = 2,
 ) -> ResearchResult:
@@ -100,7 +116,7 @@ def research_trip(
     ]
     answer = run_search_loop(
         client, messages, max_searches=max_searches,
-        send_turn=partial(send_groq_turn, final_system_prompt=RESEARCH_FINAL_PROMPT),
+        send_turn=_send_research_turn,
         format_search_result=format_search_result,
     )
     return _parse_candidates(answer, sources, preferences)

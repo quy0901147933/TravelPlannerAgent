@@ -286,3 +286,21 @@ PYTHONPATH=src:.:tests BROWSER_TEST_HEADED=1 .venv/bin/python -B -m unittest -v 
 ```
 
 Bỏ `BROWSER_TEST_HEADED=1` để chạy headless. Bài test mở HTML mẫu qua máy chủ HTTP loopback với cổng riêng. Controller giữ phiên mở sau `stop()` và `handoff()`, đồng thời khóa các thao tác agent. Giữ đối tượng Controller sống trong lúc người dùng tiếp quản và gọi `close()` khi kết thúc. Controller mở URL fixture đã cấu hình trên `127.0.0.1`. Dùng `observe(tab_id)` để lấy trạng thái đã lọc, rồi truyền một `BrowserAction` có cùng tab và snapshot vào `act()`. Sau khi Controller xử lý thao tác được cấp quyền, lấy snapshot mới trước khi đề xuất bước kế tiếp. Cấu hình `allowed_paths` khi ca kiểm thử cần điều hướng sang đường dẫn fixture khác trên cùng cổng. Các yêu cầu điều hướng được kiểm tra từng đích chuyển hướng trước khi tải. Trang chỉ chạy với fixture loopback ở mốc này.
+
+## Browser Agent B05–B08
+
+Chạy test với trang mẫu và model giả trong WSL.
+
+    PYTHONPATH=src:.:tests .venv/bin/python -B -m unittest -v test_browser_search_loop test_browser_handoff test_blablacar_results
+
+Vòng lặp dùng BrowserSearchGoal và run_fixture_search. Phần gọi model có thể dùng GroqBrowserDecider với Groq client hiện có. Khi trả về thông báo bàn giao, giữ Controller sống và chỉ gọi return_control sau khi người dùng xác nhận. Website thật đã được đối chiếu có giám sát trong Edge. Bộ đọc BlaBlaCar nhận một trang kết quả đã mở. Vòng lặp Groq của dự án được thử bằng fixture loopback.
+
+## Browser Agent B09–B11
+
+Workflow JSON nằm trong data/browser_workflows. Mỗi lượt Replay thật chỉ tra một chiều và dùng Playwright ở chế độ chỉ đọc.
+
+    PYTHONPATH=src .venv/bin/python -B scripts/replay_blabla_bus.py --origin Bruxelles --destination Lyon --date 2027-01-07 --adults 2 --headed
+
+Chọn ngày tương lai ở lần chạy. Khi muốn thử phiên bản khác, truyền đường dẫn JSON bằng tham số --workflow. Lệnh dừng khi truy cập bị chặn và báo trạng thái riêng với hết chuyến.
+
+    PYTHONPATH=src:.:tests .venv/bin/python -B -m unittest -v test_browser_workflow test_browser_repair_decision

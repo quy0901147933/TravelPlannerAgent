@@ -1,0 +1,26 @@
+{
+  "provider": "blablacar",
+  "version": 1,
+  "steps": [
+    {
+      "action": "origin",
+      "learned_by": "groq"
+    },
+    {
+      "action": "destination",
+      "learned_by": "groq"
+    },
+    {
+      "action": "departure_date",
+      "learned_by": "groq"
+    },
+    {
+      "action": "passengers",
+      "learned_by": "groq"
+    },
+    {
+      "action": "submit",
+      "learned_by": "groq"
+    }
+  ]
+}

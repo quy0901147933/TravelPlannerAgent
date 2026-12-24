@@ -93,8 +93,14 @@ class ResearchTests(unittest.TestCase):
                 tool_messages = [
                     message for message in requests[-1]["messages"] if message["role"] == "tool"
                 ]
+                if searches == budget:
+                    self.assertEqual(tool_messages, [])
+                    self.assertEqual(requests[-1]["response_format"], {"type": "json_object"})
+                    evidence = json.loads(requests[-1]["messages"][-1]["content"])["search_results"]
+                else:
+                    evidence = [json.loads(message["content"]) for message in tool_messages]
                 self.assertEqual(
-                    [json.loads(message["content"])["results"][0]["source_id"] for message in tool_messages],
+                    [entry["results"][0]["source_id"] for entry in evidence],
                     [f"src_{turn}" for turn in range(1, searches + 1)],
                 )
                 self.assertEqual(len(result.stays), int(searches > 0))

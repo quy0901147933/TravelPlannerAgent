@@ -1,0 +1,153 @@
+{
+  "provider": "eurostar",
+  "version": 1,
+  "entry_url": "https://www.eurostar.com/fr-fr",
+  "search_path": "/search/fr-fr",
+  "supported_stations": {
+    "Bruxelles-Midi": "8814001",
+    "Paris Gare du Nord": "8727100"
+  },
+  "inputs": [
+    "origin",
+    "destination",
+    "outbound",
+    "inbound",
+    "adults"
+  ],
+  "steps": [
+    {
+      "step_id": "enter_origin",
+      "action": "fill",
+      "role": "combobox",
+      "label_prefix": "origin",
+      "input_key": "origin",
+      "description": "Enter origin city in origin field",
+      "deterministic": false,
+      "learned_by": "groq"
+    },
+    {
+      "step_id": "select_origin",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "",
+      "input_key": "origin",
+      "description": "Select verified origin station suggestion",
+      "deterministic": true,
+      "learned_by": "python"
+    },
+    {
+      "step_id": "enter_destination",
+      "action": "fill",
+      "role": "combobox",
+      "label_prefix": "destination",
+      "input_key": "destination",
+      "description": "Enter destination city in destination field",
+      "deterministic": false,
+      "learned_by": "groq"
+    },
+    {
+      "step_id": "select_destination",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "",
+      "input_key": "destination",
+      "description": "Select verified destination station suggestion",
+      "deterministic": true,
+      "learned_by": "python"
+    },
+    {
+      "step_id": "open_passengers",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "",
+      "input_key": "adults",
+      "description": "Open passenger selector",
+      "deterministic": false,
+      "learned_by": "groq"
+    },
+    {
+      "step_id": "add_adult",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "Ajouter un adulte",
+      "input_key": "adults",
+      "description": "Increase adult passenger count",
+      "deterministic": true,
+      "learned_by": "python"
+    },
+    {
+      "step_id": "confirm_passengers",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "OK",
+      "input_key": "adults",
+      "description": "Confirm passenger count",
+      "deterministic": true,
+      "learned_by": "python"
+    },
+    {
+      "step_id": "open_outbound_calendar",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "Date du trajet aller,",
+      "input_key": "outbound",
+      "description": "Open departure calendar",
+      "deterministic": false,
+      "learned_by": "groq"
+    },
+    {
+      "step_id": "select_outbound_date",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "",
+      "input_key": "outbound",
+      "description": "Select verified outbound travel date",
+      "deterministic": false,
+      "learned_by": "groq"
+    },
+    {
+      "step_id": "open_inbound_calendar",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "Ajouter une date retour,",
+      "input_key": "inbound",
+      "description": "Open return calendar if needed",
+      "deterministic": false,
+      "learned_by": "groq"
+    },
+    {
+      "step_id": "select_inbound_date",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "",
+      "input_key": "inbound",
+      "description": "Select verified return travel date",
+      "deterministic": false,
+      "learned_by": "groq"
+    },
+    {
+      "step_id": "confirm_dates",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "OK",
+      "input_key": "inbound",
+      "description": "Confirm selected travel dates",
+      "deterministic": true,
+      "learned_by": "python"
+    },
+    {
+      "step_id": "submit_search",
+      "action": "click",
+      "role": "button",
+      "label_prefix": "Rechercher",
+      "input_key": null,
+      "description": "Submit verified round-trip search",
+      "deterministic": false,
+      "learned_by": "groq"
+    }
+  ],
+  "fare_class": "Eurostar Standard",
+  "direct_only": true,
+  "price_unit": "per_adult",
+  "stop_path": "/search/fr-fr"
+}

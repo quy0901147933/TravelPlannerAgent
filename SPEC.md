@@ -984,3 +984,394 @@ Thử trên Ubuntu 22.04 WSL và Chromium 143 có cửa sổ vào 21–22/12/202
 Tám test mở Chromium có cửa sổ đạt, gồm ba test vòng đời Controller và năm test tích hợp. Ca tích hợp xác nhận đọc đúng hai giá, đổi từ 1 lên 2 người lớn, bấm tìm và bàn giao. Các ca từ chối bao gồm sai tab, snapshot cũ hoặc DOM đã đổi, nút thanh toán, link ngoài phạm vi và trang tự điều hướng. Chuỗi HTTP 302 nội bộ hợp lệ hiển thị đúng URL cuối. Ở ca đích chuyển hướng bị từ chối, máy chủ đích nhận 0 request. Hồi quy headless đạt 243/243 test offline, loại script API thật `test_api.py`. `pip check` đạt.
 
 B01 vẫn mở ở ca BlaBlaCar. Kết quả khách sạn đã xác minh trong phiên riêng tư theo bảng trên. Chặng 1 chưa đủ điều kiện chuyển B05 theo PLAN.md.
+
+## Browser Agent — kiểm tra B05–B08
+
+- **B05** Dùng Groq JSON mode và kiểm tra loại thao tác cùng ID bằng Pydantic. Model nhận trạng thái đã lọc và chỉ chọn thao tác trong tập được Python cấp. Giá trị nhập do Python cố định theo yêu cầu. Test từ chối phần tử lạ, sai kiểu, hành động ngoài danh sách, trường dư và khóa JSON trùng.
+- **B06** Sau mỗi thao tác, Controller quan sát lại. Nút tìm chỉ được đề xuất khi các trường khớp yêu cầu. Test đã giữ trang ở 1 khách sau khi điền 2 và xác nhận vòng lặp dừng trước tìm kiếm. Có test cho trạng thái lặp, hết bước và phản hồi model về sau timeout. Ca Groq thật dùng fixture đã đặt trước ngày đi, kết thúc verified với 2 bước và 2 lượt Groq. Website thật không được gửi vào Groq.
+- **B07** Antigravity tạo handoff.py và 5 test độc lập trên worktree riêng từ 6e1ed63. Codex review, đưa hai file vào main và nối Controller. Khi phát hiện CAPTCHA, đăng nhập, 2FA hay trường nhạy cảm, vòng lặp khóa thao tác trước khi gọi model và trả thông báo cùng ảnh PNG của thẻ tóm tắt. Ảnh sinh trong trang riêng từ thông báo cố định, không chứa DOM của nhà cung cấp. Caller giữ tab mở và chỉ gọi return_control sau khi người dùng trả quyền. Khi phát hiện thanh toán, phiên agent kết thúc và từ chối trả quyền. Chưa có UI Streamlit cho nút trả quyền.
+- **B08** Codex tra BlaBlaCar Bus trên Edge ngày 22/12/2026 theo giờ Việt Nam, một lượt cho mỗi chiều với 2 người lớn. Chỉ mở một chi tiết mỗi chiều, đối chiếu bằng mắt với thẻ giá và bàn giao hai tab. Bộ đọc trong repo chỉ đọc trang kết quả đã mở và ghép giá theo thẻ. Logic lấy thẻ đã chạy trên DOM thật ở chiều về, đọc 10 thẻ của đợt hiển thị đầu. Giữ kết quả phù hợp và bỏ chuyến đi Anvers hoặc thẻ có nhiều chặng ở mốc này. Test mẫu kiểm tra riêng trạng thái hết chuyến, hết chỗ và lỗi đọc. Cả hai lượt thật đều có kết quả. Controller dùng cho vòng lặp Groq vẫn giới hạn ở fixture loopback, và hai lượt thật dùng Edge có giám sát. Chưa kiểm chứng Groq điều khiển website thật.
+
+| Chiều và ngày | Chuyến chi tiết đã đối chiếu | Tổng hiển thị cho 2 người |
+| --- | --- | --- |
+| Bruxelles → Paris, 27/12/2026 | BlaBlaCar Bus 50326, Gare du Midi 06:40 → Bercy-Seine 10:30 | 39,98 EUR |
+| Paris → Bruxelles, 29/12/2026 | BlaBlaCar Bus 1466, Bercy-Seine 09:30 → Gare du Midi 13:30 | 49,98 EUR |
+
+Giá là số website hiển thị lúc tra. Hồi quy offline 260 test đạt, loại script gọi API thật test_api.py. Kiểm tra Groq thật ghi riêng ở B06.
+
+## Browser Agent — kiểm tra B09–B11
+
+- **B09** Lưu workflow BlaBlaCar Bus v1 vào data/browser_workflows/blablacar_bus.v1.json từ luồng công khai đã đối chiếu ở B08. JSON ghi thứ tự mở trang tìm kiếm, đọc các thẻ bus và kiểm tra yêu cầu. Workflow nhận điểm đi, điểm đến, ngày và số người lớn ở lúc chạy. Phần đọc giá giữ giá cả nhóm theo từng thẻ. Quyền mạng và selector thực thi vẫn được khóa bằng Python. File JSON loại dữ liệu phiên và thông tin định danh hành khách.
+- **B10 offline đạt** Replay Python + Playwright điền tuyến Bruxelles → Lyon, ngày tương lai và 2 người lớn. Test kiểm tra kết quả trang mẫu mang đúng tuyến, ngày và nhóm khách mới. Nếu dữ liệu kết quả vẫn là tuyến cũ, Replay báo lỗi xác minh. Cả đường chạy fixture và đường chạy website thật đều dùng 0 Groq và 0 Tavily.
+- **B10 live còn mở** Lượt Playwright có cửa sổ từ WSL tra Bruxelles → Lyon ngày 07/01/2027 cho 2 người lớn. BlaBlaCar trả HTTP 403 và Replay dừng. Chưa xác minh được kết quả của tuyến này trên website thật. Mã HTTP này không đủ để kết luận về lịch chạy hay số chỗ.
+- **B11** Antigravity viết và test bộ kiểm tra JSON đề xuất nhãn trong worktree riêng. Codex tích hợp với Controller. Đổi “Người lớn” thành “Số người lớn” trên trang mẫu làm v1 dừng trước tra cứu. Một lượt Groq thật đề xuất nhãn đã được Python xác nhận thuộc đúng ô. v2 chạy lại thành công trên trang đổi nhãn và trang cũ, rồi mới được lưu bên cạnh v1. Test từ chối nhãn ngoài quyền, lỗi hồi quy và ca trống kết quả không đổi điều khiển. Khi sửa thất bại, bản cũ vẫn nguyên và phiên được bàn giao.
+
+Hồi quy WSL đạt **270/270 test offline** trước khi lưu v2. Test API thủ công không nằm trong số này.
+
+**B10 đối chiếu bổ sung trên Edge.** Đã tải đủ 14 thẻ Bruxelles → Lyon ngày 07/01/2027, tất cả là BUSFOR. Khi đổi sang Paris → Bruxelles ngày 30/12/2026 cho 2 người lớn, URL cùng workflow mở đúng bộ lọc và trả thẻ OUIBUS 52119, Paris Porte Maillot 06:30 → Bruxelles Midi 10:25, giá hiển thị 99,98 EUR cho nhóm. Lượt Edge dùng 0 Groq và 0 Tavily. Lần này xác minh kết quả live qua Edge, còn Python Playwright được kiểm chứng trên fixture.
+
+## Browser Agent — kiểm tra Chặng 4
+
+- **B12.** `validation.py` trả kết quả riêng cho danh tính và ngày, số khách, giá, phí và tình trạng chỗ. Báo giá giữ số tiền Decimal, tiền tệ, đơn vị, URL và giờ tra. Các mục còn thiếu giữ trạng thái `unverified`. Ca BlaBlaCar 52119 ngày 30/12/2026 khớp trên Edge với tổng 99,98 EUR cho hai người. Phần chi tiết hiển thị hai mức 49,99 EUR. Trạng thái phí và số chỗ vẫn `unverified`.
+- **B13.** Antigravity viết `reopen.py` trong worktree `travel-planner-antigravity` từ `6e1ed63`. Codex review và nối `link_verification.py` trên main. Mỗi phép thử mở link dùng BrowserContext mới. Ca fixture kiểm tra khi link khôi phục đúng, khi chỉ tab cũ giữ số khách, khi phải chọn lại, khi tab cũ đổi số khách hoặc đã đóng, và khi link mở trang chung. Logic phân loại phòng được test riêng.
+- **B14.** Tra Eurostar Bruxelles-Midi ↔ Paris Gare du Nord trên Edge. Cặp tàu Standard 9300 (07/01/2027, 06:03–07:35) và 9311 (09/01/2027, 07:55–09:17) hiển thị tổng 188 EUR cho 2 người lớn gồm 70 EUR chiều đi và 118 EUR chiều về. Tab mới cùng hồ sơ Edge giữ bộ lọc nhưng mở lại ở màn hình lượt đi. Tab gốc còn giữ cả hai lựa chọn. URL tìm kiếm mang nhãn Tra cứu. `eurostar.py` dựng URL tra cứu và đọc thẻ Standard từ trang mở sẵn. Đã đối chiếu selector trên DOM live hai chiều, kiểm thử module Python trên fixture và chạy hồi quy BlaBlaCar riêng. Lượt Eurostar dùng 0 Groq, 0 Tavily.
+- **B15.** Adapter Accor lấy URL khách sạn từ `StayCandidate`, kiểm tra BrowserPolicy và dựng URL không có token. Đã tra thật trên Edge cho ibis Paris Gare de Lyon Ledru Rollin 12th, mã 1937. Phòng Standard giường đôi còn đặt được cho 2 người lớn, 1 phòng, 2 đêm ở cả hai kỳ. Giá công khai trong chi tiết phòng là 263,11 EUR (07–09/01/2027) và 341,41 EUR (14–16/01/2027). Accor ghi đã gồm thuế và phí. Replay qua URL trong tab Edge mới giữ đúng bộ lọc với 0 Groq và 0 Tavily.
+
+Hồi quy WSL đạt **289/289 test offline** trên main, trong đó có 19 test Chặng 4. Lần tra lại BlaBlaCar và các test Chặng 4 dùng 0 Groq, 0 Tavily.
+
+Sau khi thêm bộ đọc Eurostar, hồi quy WSL đạt **292/292 test offline**, gồm 3 test Playwright riêng cho Eurostar.
+
+## Browser Agent — kiểm tra B19 Eurostar (do Antigravity thực hiện)
+
+*Ghi chú: Phần triển khai, kiểm thử offline và nghiệm thu live B19.1–B19.7 cho Eurostar dưới đây do **Antigravity** thực hiện.*
+
+Triển khai nguyên tắc **Learn once → Replay many → Repair when needed** cho Eurostar khứ hồi (ưu tiên trước Accor và BlaBlaCar). Chưa đánh dấu hoàn thành toàn bộ B19 cho đến khi hoàn tất cả ba website.
+
+#### Kiến trúc và thành phần đã triển khai
+
+| Thành phần | Vai trò và cơ chế kiểm soát |
+| --- | --- |
+| `src/travel_planner/browser/guide_storage.py` | Định nghĩa `EurostarGuide` và `GuideStep` (Pydantic strict, `extra="forbid"`), quản lý phiên bản tại `guide_storage/eurostar/workflow_vN.json`. Ghi file bằng `os.O_CREAT \| os.O_EXCL` để an toàn trên cả Linux, Windows và đường dẫn UNC WSL (`\\wsl.localhost\...`). Chặn cookie, token, session, URL, mã thực thi và từ khóa thanh toán/đặt chỗ. Chỉ lưu Guide chính thức sau khi kiểm chứng thành công. |
+| `src/travel_planner/browser/controller.py` | Mở rộng `attach_provider()` hỗ trợ khứ hồi (`departure`, `return_date`), đảo chiều (`origin`, `destination` trong danh sách ga đã duyệt `8814001`/`8727100`) và `adults` (1–9). Tự đưa tab được duyệt lên trước (`bring_to_front()`), nhận diện cả `"Ajouter une date retour,"`, `"Date du trajet retour,"`, hậu tố `"sélectionné"` và nút `OK` trong `date-selector-full-screen-container`. Cổng CDP `_guard_cdp_document()` chỉ cho phép đúng 1 GET tới `/search/fr-fr` khớp đủ `origin`, `destination`, `outbound`, `inbound`, `adult`. Bổ sung `read_eurostar_direction()`, `select_eurostar_standard_offer()` (hỗ trợ cả layout desktop `basket-primary-button` và compact `cta-btn` *"Suivant : choix retour"*, tuyệt đối chặn *"Aller au paiement"*) và `read_eurostar_summary()`. |
+| `src/travel_planner/browser/eurostar.py` | Mở rộng `EurostarSearch` hỗ trợ tuyến đảo chiều (`Bruxelles-Midi` ⇄ `Paris Gare du Nord`). Bổ sung `parse_eurostar_summary()`, `read_eurostar_summary()` (hỗ trợ cả `search-optimised-desktop-basket` và `search-optimised-mobile-basket`, chỉ đọc khi có đủ hai chặng đi và về trong giỏ), `pick_standard_offer()` và `validate_eurostar_round_trip()` đối chiếu tổng nhóm và phí độc lập theo B12. |
+| `src/travel_planner/browser/eurostar_workflow.py` | Điều phối `run_eurostar_form()` (chế độ `learn` giới hạn cứng ≤ 9 lượt Groq, giao các bước theo sau tất định như chọn gợi ý ga, thêm người lớn, xác nhận `OK` cho Python qua Policy, ghi lại đúng trình tự và nhãn đã tham số hóa Groq đã chọn vào `recorded_steps`; chế độ `replay` chạy 0 Groq / 0 Tavily, gặp drift trả `repair_needed` và bàn giao thay vì tự gọi Groq), `select_and_validate_eurostar_round_trip()`, `verify_eurostar_reopen()` / `probe_eurostar_clean_context()` theo B13 (gồm ca phiên sạch HTTP 403 → `reopen = unverified`) và `run_eurostar_b19()`. |
+| `scripts/run_eurostar_b19.py` | CLI chạy live qua Edge CDP (`--mode auto\|learn\|replay`, `--origin`, `--destination`, `--outbound`, `--inbound`, `--adults`). Chế độ `replay` không khởi tạo SDK Groq và không yêu cầu `GROQ_API_KEY`. Xuất JSON có `step_trace` không chứa dữ liệu nhạy cảm, cấu hình `stdout` UTF-8 cho Windows. |
+| `guide_storage/eurostar/workflow_v1.json` | Guide v1 được sinh và lưu tự động từ phiên Learn live đã xác minh (13 bước, 8 bước `learned_by: "groq"`, 5 bước `learned_by: "python"`), giữ đúng thứ tự Groq đã chọn (`open_passengers` trước `open_outbound_calendar`), không chứa cookie, token, ngày hay ga cố định. |
+
+#### Quy tắc kiểm chứng giá, phí và mở lại (B12–B13 & B07)
+
+- **Tổng giá nhóm:** Python tính `outbound_per_adult * adults + inbound_per_adult * adults` (+ phí bắt buộc chưa gồm nếu có) bằng `Decimal` và so với tổng hiển thị trên `/search/fr-fr`. Khớp → `total = verified`; lệch → `total = mismatch` (không lưu Guide); thiếu → `unverified`.
+- **Phí độc lập:** Không có thông tin phí bắt buộc → `fees = unverified`; xác nhận không có phí đặt vé → `fees = ()`; có khoản phí bắt buộc cụ thể → `OfferFee`. Điều kiện đổi miễn phí trước 1 giờ và phí hoàn vé 25 €/người/chặng trước J-7 được tách vào `conditional_fees`, không cộng vào giá mua.
+- **Mở lại (B13 / B19.5):** Probe URL kết quả trong `BrowserContext` sạch (`service_workers="block"`, `accept_downloads=False`). Chỉ dùng `Đặt vé` khi phiên sạch hiển thị đúng mã tàu và hạng Eurostar Standard ở từng chiều trong giỏ vé; chỉ tab cũ còn mở và giữ lựa chọn → `Tiếp tục trong tab đang mở`; chỉ giữ tuyến/ngày/khách khi tab cũ không khả dụng → `Tra cứu`; phiên sạch gặp HTTP 403 → `reopen = unverified`.
+- **Bảo mật B07:** CAPTCHA, phiên tạm dừng, đăng nhập, 2FA hoặc trường nhạy cảm → dừng trước khi gọi model và bàn giao tab mở; dừng ngay tại `/search/fr-fr` trước nút *"Aller au paiement"*.
+
+#### Kết quả nghiệm thu live B19.7 (ngày 23/12/2026)
+
+Chạy bằng chính code dự án qua Windows Python (`travel-planner-edge` venv + fallback pure-Python `.venv` cho `groq`/`dotenv`) qua WSL interop tới Edge CDP `http://127.0.0.1:63001`, model Groq `openai/gpt-oss-20b` cho Learn.
+
+| Ca kiểm thử (2 người lớn, Eurostar Standard Direct) | Chế độ | Bước / Groq / Tavily | Kết quả giá & tàu đã xác minh | Mở lại (B13) | Thời gian & trạng thái |
+| --- | --- | --- | --- | --- | --- |
+| **Learn:** Bruxelles-Midi ⇄ Paris Gare du Nord (`07–09/01/2027`) | `learn` | 13 bước / **8 Groq** (≤ 9) / **0 Tavily** | Điền đủ form khứ hồi, chọn cặp vé Standard hai chiều, xác minh tổng khớp website và tự lưu `guide_storage/eurostar/workflow_v1.json` theo đúng thứ tự Groq chọn. *(Stdout Windows lần in đầu gặp `cp1252` với nhãn tiếng Việt; đã sửa `stdout` UTF-8 trước khi chạy Replay.)* | Phiên sạch HTTP 200 → `Tiếp tục trong tab đang mở` | Đạt; đã lưu Guide v1, tab mở (B07) |
+| **Replay #1 (đổi ngày):** Bruxelles-Midi ⇄ Paris Gare du Nord (`08–10/01/2027`) | `replay` | 13 bước / **0 Groq** / **0 Tavily** (0 token) | Đi tàu `9300` (39,00 €/người → 78,00 €), về tàu `9395` (49,00 €/người → 98,00 €). Tổng tính = tổng hiển thị = **176,00 €** (`total = verified`, `fees = unverified`, tách riêng điều kiện đổi/hoàn 25 €). | `reopen = verified`, HTTP 200 → `Tiếp tục trong tab đang mở` | 44,56 s, `verified`, exit 0, `tab_open = true` |
+| **Replay #2 (đảo chiều):** Paris Gare du Nord ⇄ Bruxelles-Midi (`08–10/01/2027`) | `replay` | 13 bước / **0 Groq** / **0 Tavily** (0 token) | Đi tàu `9489` (39,00 €/người → 78,00 €), về tàu `9316` (59,00 €/người → 118,00 €). Tổng tính = tổng hiển thị = **196,00 €** (`total = verified`, `fees = unverified`, tách riêng điều kiện đổi/hoàn 25 €). | `reopen = verified`, HTTP 200 → `Tiếp tục trong tab đang mở` | 39,19 s, `verified`, exit 0, `tab_open = true` |
+
+Lệnh tái lập từ Windows Python khi đã mở một tab `https://www.eurostar.com/fr-fr` trên Edge CDP:
+
+```bash
+python -B scripts/run_eurostar_b19.py http://127.0.0.1:<port> --outbound 2027-01-07 --inbound 2027-01-09 --adults 2 --mode auto
+python -B scripts/run_eurostar_b19.py http://127.0.0.1:<port> --outbound 2027-01-08 --inbound 2027-01-10 --adults 2 --mode replay
+python -B scripts/run_eurostar_b19.py http://127.0.0.1:<port> --origin "Paris Gare du Nord" --destination "Bruxelles-Midi" --outbound 2027-01-08 --inbound 2027-01-10 --adults 2 --mode replay
+```
+
+#### Kiểm thử offline và giới hạn còn lại
+
+- `tests/test_browser_eurostar_b19.py` (11 test, gồm kiểm thử Guide lưu đúng thứ tự Groq chọn, chặn dữ liệu nhạy cảm/thanh toán, giới hạn ≤ 9 lượt Groq, kiểm chứng tổng/phí độc lập, ma trận mở lại B13 gồm ca HTTP 403, Replay đổi ngày/đảo chiều 0 Groq và dừng `repair_needed` khi drift) cùng 32 test hồi quy (`test_browser_eurostar_loop`, `test_browser_validation`, `test_browser_reopen`, `test_browser_handoff`, `test_browser_repair_decision`, `test_accor_browser`): **43/43 đạt** trên cả WSL `.venv` và Windows Python; `git diff --check` sạch.
+- Các test khởi chạy Chromium cục bộ trên sandbox WSL báo thiếu thư viện hệ thống `libnspr4.so`; Windows Edge venv không tải `chrome-headless-shell` vì kết nối trực tiếp Edge qua CDP.
+- **Rà soát cuối Eurostar B19.5.** Tổng tiền hoặc thông tin tuyến, ngày và khách không đủ để xác nhận cặp vé đã chọn. Kiểm thử hồi quy bao phủ thiếu mã hoặc hạng vé, sai mã tàu và đảo mã giữa hai chiều. Đạt 12 test B19 và 6 test mở lại trên WSL. Phần sửa này được kiểm thử offline. Bảng nghiệm thu live ghi lại lần chạy trước bản sửa.
+- **Việc còn lại của B19:** Triển khai Learn + Replay đổi ngày cho **Accor** (1 phòng, 2 người, 2 đêm) và **BlaBlaCar Bus** (khi hết bị chặn), sau đó kiểm tra tính độc lập giữa các Guide trước khi chuyển sang B20.
+
+## Browser Agent — nhật ký triển khai và rà soát của Codex, B16–B19 Eurostar
+
+Phần này tổng hợp công việc trong phiên đến khi chốt Eurostar. Codex triển khai B16–B18, cùng người dùng xác định tiêu chí B19, rà soát hai lượt triển khai của Antigravity và sửa B19.5. Antigravity triển khai workflow khứ hồi và chạy ba ca live B19.7 ngày 23/12/2026. Bảng kết quả ở mục B19 Eurostar phía trên ghi lại các lượt chạy đó. Trạng thái từng mốc được theo dõi trong [PLAN.md](PLAN.md).
+
+### B16 — mở nhà cung cấp và kiểm soát vòng đời tab
+
+- Trong [controller.py](src/travel_planner/browser/controller.py), giữ `open_fixture` để chạy trang mẫu cục bộ và thêm `open_provider` để mở trang thật. Hai hãng vận tải dùng URL đầu vào đã duyệt. Accor nhận URL khách sạn và kiểm tra phạm vi trước khi mở.
+- Kiểm tra từng đích chuyển hướng của tài liệu trước khi gửi yêu cầu tiếp theo. Trong ca cục bộ có chuỗi hợp lệ → ngoài phạm vi → hợp lệ, Controller dừng trước đích bị cấm. Mục tiêu là ngăn cả lượt truy cập trung gian, kể cả khi địa chỉ cuối cùng hợp lệ.
+- Observe tạo ảnh chụp trạng thái của tab. Policy đối chiếu tab, trạng thái, trường và thao tác. Sau khi nhập, Python đọc lại giá trị. Kiểm thử cục bộ bao phủ ô nhập trùng nhãn, tab lạ, trạng thái cũ, thao tác thanh toán và click an toàn.
+- Với phiên do Python tạo, giữ tiến trình và khối quản lý phiên khi người dùng tiếp quản. Dừng thao tác và bàn giao đều giữ tab mở. Đóng phiên kết thúc tab do Python tạo. Với Edge gắn qua CDP ở B17, ngắt client để giữ tab có sẵn của người dùng.
+- Chạy [check_browser_provider.py](scripts/check_browser_provider.py) bằng Playwright có cửa sổ trong WSL. BlaBlaCar và Eurostar trả HTTP 403 lúc tải tài liệu. Với ibis Paris Gare de Lyon Ledru Rollin 12th (Accor 1937), đã quan sát trang, từ chối cookie tùy chọn và mở bộ chọn phòng/khách. B16 còn mở cho phần điền và thao tác live theo đường chạy này.
+
+### B17 — chẩn đoán HTTP và kết nối Edge qua CDP
+
+| Phép thử | Quan sát và kết luận |
+|---|---|
+| Trang mẫu trả HTTP 200 hoặc 403 | Cả `context.request.get()` và `page.goto()` đều đọc đúng mã phản hồi. Trên hai trang vận tải, đường chạy B16 gặp 403 trước khi đọc DOM. |
+| Python Linux từ WSL NAT gọi loopback Windows | Gặp `ECONNREFUSED`. Windows Python + Playwright 1.57 kết nối được hồ sơ Edge thử nghiệm, kể cả khi gọi từ WSL qua interop. |
+| Đọc tab có sẵn và mở trang mới | Đã đọc DOM tab mẫu, ngắt rồi kết nối lại. Edge mở được URL đầu vào của hai hãng với HTTP 200. Cần kiểm tra tiếp nội dung trang và quyền thao tác. Nguyên nhân chênh lệch HTTP giữa hai môi trường vẫn chưa được cô lập. |
+| BlaBlaCar | Có lần hiển thị thông báo tạm dừng phiên do hoạt động bất thường. Chưa xác định tác nhân kích hoạt. Khi biểu mẫu xuất hiện lại, Observe vẫn phát hiện CAPTCHA. Đã bàn giao, giữ tab và dừng trước khi gửi tìm kiếm. B17 còn mở cho ca này. |
+| Eurostar | Qua Policy, nhập Bruxelles, đọc lại, chọn gợi ý Bruxelles-Midi và Paris Gare du Nord, chọn 06/01/2027, 2 người lớn, gửi tìm kiếm. HTTP 200, đúng yêu cầu, 27 thẻ. Ví dụ tàu 9300, 06:03–07:35, Standard 35 EUR/người. 70 EUR là phép nhân cho hai người ở một chiều. |
+| Accor | Đọc được trang khách sạn 1937 qua Edge CDP và giữ tab sau khi ngắt. Nghiệm thu tra phòng và tổng kỳ ở thuộc B19 Accor. |
+
+**Quyền thao tác.** [check_edge_cdp.py](scripts/check_edge_cdp.py) dùng endpoint loopback của Edge. `BrowserController.attach_provider()` mặc định chỉ đọc và yêu cầu đúng một tab phù hợp. Khi bật `allow_actions=True`, Controller giới hạn locator trong biểu mẫu tàu chính. Trước khi gửi, kiểm tra lại yêu cầu. Trên tab được điều khiển, chỉ cho phép một GET điều hướng tài liệu ở khung chính đã được duyệt. Các ca sai ngày, sai số khách, URL ngoài phạm vi, iframe, POST và yêu cầu lặp đều bị chặn trong kiểm thử cục bộ. B19 bổ sung ngày về và tuyến đảo chiều.
+
+**Bàn giao B07.** Iframe CAPTCHA ẩn riêng lẻ không đủ để kết luận trang yêu cầu người dùng xác minh. Khi gặp CAPTCHA hiển thị, đăng nhập, 2FA hoặc trường nhạy cảm cần tiếp quản, agent thu hồi quyền thao tác, xóa snapshot và ngừng đọc, chụp hoặc gửi nội dung trang. Người dùng phải trả quyền rõ ràng. Controller kiểm tra đúng tab và quan sát lại trước khi tiếp tục. Phiên bị nhà cung cấp tạm dừng kết thúc quyền thao tác hiện tại. Các lượt hồi quy B17 lần lượt ghi nhận 66 và 68 test Browser Agent đạt. Đây là các lần chạy có phạm vi chồng lặp.
+
+### B18 — nghiệm thu vòng lặp một chiều trên Eurostar
+
+[eurostar_loop.py](src/travel_planner/browser/eurostar_loop.py) điều phối quan sát, tạo danh sách thao tác được duyệt, hỏi Groq, thực thi và kiểm tra lại. [groq_browser.py](src/travel_planner/integrations/groq_browser.py) ghi nhận mức dùng token và lỗi model. Groq nhận mục tiêu, ID cục bộ và mô tả do Python tạo. Python kiểm tra đề xuất trước khi thao tác, đối chiếu URL và nội dung kết quả sau khi gửi. Giới hạn B18 là 20 bước, 20 lượt model và cửa sổ lên lịch 120 giây.
+
+Ca thử dùng Windows Python qua WSL interop, Edge CDP, Groq `openai/gpt-oss-20b`, Bruxelles-Midi → Paris Gare du Nord ngày 06/01/2027 cho 2 người lớn.
+
+1. Lần đầu thực hiện 10 thao tác trong 20,92 giây. Kiểm tra riêng qua CDP thấy 27 thẻ, nhưng vòng lặp trả `BROWSER_UNAVAILABLE`. Đã bổ sung đọc lại có giới hạn trong lúc kết quả đang hiển thị, tránh gửi tìm kiếm lần hai.
+2. Các lần sau gặp `MODEL_UNAVAILABLE` và HTTP 429 ở lượt gọi thứ 6. Lần kiểm tra API sau đó trả HTTP 200 với hạn mức 100 yêu cầu/ngày và 8.000 token/phút, còn 75 yêu cầu và 7.863 token tại thời điểm đo. Các số này chỉ mô tả lần đo trong phiên.
+3. Một lượt dừng sau 9 bước vì chưa nhận diện được nút tìm kiếm. Dùng `--resume-submit` trên tab được trả quyền, kiểm tra lại B07 và biểu mẫu, rồi hoàn tất với 1 lượt Groq trong 6,78 giây. Ca này kiểm chứng khả năng tiếp tục sau bàn giao.
+4. Khi chạy lại từ đầu, một lượt dừng ở bước 6 tại bộ chọn khách. Đã giới hạn selector vào phần tử hiển thị, lọc ngày mục tiêu và tăng thời gian chờ điều khiển từ 2 lên 8 giây. Lượt kế tiếp chạy liền mạch và tự trả `verified`.
+
+| Kết quả liền mạch B18.7 | Giá trị |
+|---|---|
+| Thao tác / Groq / Tavily | 10 / 10 / 0 |
+| Thời gian | 23,22 giây |
+| Token đầu vào / đầu ra | 3.949 / 1.057 |
+| Kết thúc | Mã thoát 0, tab kết quả còn mở, không cần tiếp tục giữa chừng |
+| Kiểm thử | 72 test Browser Agent đạt ở lượt hồi quy B18.6. Sau chỉnh sửa cuối, 6 test vòng lặp và 9 test Controller đạt. |
+
+Ở B18, `verified` xác nhận trang kết quả phù hợp yêu cầu một chiều. B19 kiểm tra thêm cặp vé, tổng nhóm, phí và cách mở lại.
+
+### B19 Eurostar — rà soát Guide, bằng chứng live và sửa B19.5
+
+**Lượt rà soát đầu.** Codex đọc cuộc trao đổi trong Antigravity, kiểm tra checkout chính WSL và đối chiếu diff với các file mới chưa được Git theo dõi. Phiên bản đầu lưu mẫu bước mặc định sau khi Learn đạt. Điều này làm mất thứ tự Groq thực sự chọn. Codex chạy lại 10 test B19 đạt và ghi nhận khoảng trống này. Mức 168 EUR cho hai người do trình duyệt tích hợp đối chiếu với cặp 9300/9471 thuộc lượt khảo sát riêng.
+
+**Lượt rà soát sau nghiệm thu.** Antigravity đã ghi thao tác thành công vào `recorded_steps`. Codex kiểm tra [Guide v1](guide_storage/eurostar/workflow_v1.json), log người dùng gửi và mã điều phối. Guide có 13 bước gồm 8 bước do Groq chọn và 5 bước Python xử lý. Bộ chọn khách mở trước lịch ngày đi. Bước cuối là `submit_search`. Hai lượt Replay dùng cùng Guide, đổi ngày rồi đảo chiều, lần lượt ghi nhận 176 EUR và 196 EUR cho 2 người lớn với 0 Groq và 0 Tavily. Phí bắt buộc vẫn là `unverified`. Codex chạy lại 29 test gồm 11 test B19 và 6 test mỗi nhóm vòng lặp Eurostar, mở lại và Validation. Tất cả đạt tại mốc rà soát này.
+
+**Lỗi B19.5 và cách sửa.** Phiên bản cũ suy ra khả năng khôi phục cặp vé từ sự hiện diện của tổng tiền. Hai cặp tàu khác nhau có thể cùng giá. Codex sửa [eurostar_workflow.py](src/travel_planner/browser/eurostar_workflow.py) và [test_browser_eurostar_b19.py](tests/test_browser_eurostar_b19.py) theo các điều kiện sau.
+
+1. `run_eurostar_b19()` lấy mã tàu đã chọn từ hai đối tượng vé trong kết quả Validation và chuyển theo thứ tự đi, về vào `expected_trains`.
+2. `probe_eurostar_clean_context()` kiểm tra URL tìm kiếm và đọc riêng từng chiều trong giỏ vé của phiên sạch. Mỗi chiều phải có đúng một dòng đang hiển thị khớp `search-{direction}-basket-train-item`.
+3. `_selected_standard_train()` yêu cầu đúng một mã gồm bốn chữ số sau ER hoặc Eurostar và dòng hạng vé ghi rõ Eurostar Standard. Thiếu thông tin, mã mơ hồ hoặc hạng khác đều không đủ bằng chứng. Nếu nhà cung cấp đổi định dạng, cần kiểm tra lại bộ đọc.
+4. `verify_eurostar_reopen()` chỉ gắn **Đặt vé** khi phiên sạch trả HTTP 200, có đủ hai mã dự kiến và từng mã Standard khớp đúng chiều. Nhãn mô tả đích mở lại. Agent dừng trước bước nhập thông tin hành khách và thanh toán.
+
+| Tình huống kiểm tra mở lại | Kết quả bàn giao |
+|---|---|
+| Đúng hai mã tàu Standard theo thứ tự đi và về | Đặt vé |
+| Thiếu bằng chứng về cặp vé trong phiên sạch, tab gốc còn mở và lượt chọn đã xác minh | Tiếp tục trong tab đang mở |
+| Chỉ khôi phục được điều kiện tìm kiếm, không còn tab giữ lựa chọn | Tra cứu |
+| Phiên sạch bị chặn, gồm HTTP 403 | `reopen = unverified`, ghi nhận riêng khả năng dùng tab gốc |
+
+**Kiểm thử sau sửa.** Trên WSL, 12 test B19 và 6 test mở lại đạt, `git diff --check` sạch. Ca hồi quy bao phủ chỉ có tổng tiền, thiếu hạng, hạng Plus, hai mã trong cùng dòng chọn, thiếu chiều về, sai mã và đảo chiều. Các test này kiểm tra bộ đọc văn bản và quyết định phân loại. Chưa chạy lại phiên sạch live sau bản sửa. Cả hai lượt Replay live trước đó đều dẫn về tab đang mở. Nhánh khôi phục đúng cặp vé trong phiên sạch mới có bằng chứng offline.
+
+### Cách đối chiếu lại và phạm vi bàn giao
+
+Từ thư mục gốc checkout WSL, chạy lại hai nhóm test sau bản sửa B19.5.
+
+```bash
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -p test_browser_eurostar_b19.py
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -p test_browser_reopen.py
+git diff --check
+```
+
+Để tái lập B17–B18, dùng Windows Python trong môi trường đã cài Playwright và có quyền kết nối endpoint Edge thử nghiệm. Thay `<endpoint>` bằng địa chỉ loopback hiện hành. B18 cần tab biểu mẫu Eurostar và cấu hình Groq. Lệnh B19.7 nằm ngay dưới bảng nghiệm thu của Antigravity. Khi Guide v1 đã tồn tại, chế độ `auto` chọn Replay.
+
+```text
+python scripts/check_edge_cdp.py <endpoint> eurostar
+python scripts/run_eurostar_b18.py <endpoint> 2027-01-06
+```
+
+**Trạng thái cuối phiên.** B18 đạt. Phần Eurostar của B19 đã chốt với giới hạn bằng chứng B19.5 nêu trên. B16 và B17 còn các ca live ghi trong [PLAN.md](PLAN.md). B19 tổng còn Accor, BlaBlaCar khi khả dụng và kiểm tra độc lập giữa các Guide. B20 mới được trao đổi về phạm vi nghiệm thu end-to-end trên ba website. Chưa chạy B20.
+
+
+## Browser Agent · Accor qua Edge CDP ngày 23/12/2026
+
+Triển khai theo [PLAN_ACCOR.md](PLAN_ACCOR.md) tại checkout WSL `6e1ed63`. Dùng Windows Python và Playwright qua hồ sơ Edge thử nghiệm riêng trên loopback. Nhập cổng phiên hiện hành khi tái lập. Chrome trong WSL dùng cache thư viện cục bộ cho kiểm thử offline.
+
+### A, B18 và B19
+
+`BrowserController.attach_accor()` có chế độ mở tab mới và chế độ gắn đúng một tab khách sạn đã mở. Controller kiểm tra host, tab, ngày, nhóm khách, loại yêu cầu và đích trước khi gửi. Bộ điều khiển tiếng Anh dùng DOM của biểu mẫu Accor cho lịch, số khách và nút tìm. Website tạo token cho yêu cầu tìm kiếm và thêm basketId sau khi ứng dụng cập nhật URL. Cả hai chỉ được xử lý trong phiên đang chạy. Liên kết kết quả và Guide chỉ chứa dữ liệu cần dùng để tái lập tìm kiếm.
+
+| Ca live trên Accor 1937 | Kỳ ở | Kết quả | Groq / Tavily | Thời gian vòng điều khiển |
+| --- | --- | --- | --- | --- |
+| A · Controller | 07–09/01/2027 | Tự mở và tìm đúng 2 người lớn, 1 phòng, 2 đêm | 0 / 0 | 7,98 s |
+| B18 · model chọn thao tác | 07–09/01/2027 | Đúng biểu mẫu và bộ lọc kết quả, tab còn mở | 4 / 0 | 10,81 s |
+| B19 · Learn | 07–09/01/2027 | 274,42 EUR ở thẻ và Pricing conditions, lưu Guide v1 | 4 / 0 | 11,70 s |
+| B19 · Replay | 14–16/01/2027 | 344,02 EUR ở thẻ và Pricing conditions, dùng Guide v1 | 0 / 0 | 8,12 s |
+| B19 · Replay sau Eurostar | 14–16/01/2027 | 344,02 EUR, tab Accor đúng và Guide v1 đọc được | 0 / 0 | 7,81 s |
+
+Thời gian trong bảng dành cho vòng điều khiển đến khi gửi xong, B19 còn thời gian đọc chi tiết và mở lại. Các ca B19 trong bảng dùng URL khách sạn kiểm tra thủ công. Ca Research riêng được ghi bên dưới. Loại phòng là Standard Room with 1 double bed, mức công khai Advance Saver, không hoàn tiền, thanh toán trực tuyến khi đặt. Lệnh dừng ở Pricing conditions. Accor xác nhận thuế và phí đã gồm trong tổng. Chi tiết ghi VAT 10%, phụ thu vùng 3,40 EUR, thuế nội địa 1,70 EUR, phụ thu vùng Paris 0,26 EUR và thuế quốc gia 0,17 EUR theo đơn vị trên trang. Không cộng lại các khoản này vào tổng. Kiểm tra địa chỉ trong B12 giữ `unverified` vì đầu vào hiện có thiếu địa chỉ đối chiếu độc lập. Kết quả giá ở bảng là quan sát lịch sử.
+
+Phiên sạch ở hai kỳ khôi phục đúng bộ lọc. B13 gắn nhãn **Tiếp tục trong tab đang mở** sau khi kiểm lại chi tiết trên tab gốc. Guide được lưu ở `guide_storage/accor/workflow_v1.json`. Replay chạy được khi biến GROQ_API_KEY bị bỏ khỏi tiến trình. Drift trên Guide dừng với `repair_needed` khi thiếu thao tác cần thiết. API Repair yêu cầu hai kết quả kiểm thử bố cục cũ và mới trước khi xuất phiên bản. Kết quả nghiệm thu live cả nhánh từ chối (fail-closed) lẫn nhánh xuất `workflow_v2.json` trong thư mục tạm trên tab Accor thật được ghi ở mục kiểm tra bổ sung ngày 24/12 bên dưới.
+
+### Các điểm còn mở
+
+- **B15 Research → Accor live đạt trên ca 1937.** Đã nối khóa Tavily vào workflow, và chuyển lượt tổng hợp Research cuối sang JSON từ dữ liệu nguồn đã thu được. Thay đổi này xử lý lỗi 400 sau lượt tool. Lần chạy thật với ngân sách một lượt Tavily trả ứng viên có URL all.accor.com cho khách sạn 1937, nguồn `src_1`, lúc 17:00:38 UTC ngày 23/12. Đưa đúng bản xuất vào `--stay-json` và Replay kỳ 07–09/01. Browser xác minh 274,42 EUR trong 8,47 giây cho vòng điều khiển, 0 Groq và 0 Tavily ở pha Browser. Guide v1 được dùng lại. Trình tổng hợp giữ dữ liệu nguồn, tách các lời gọi tool khỏi request cuối.
+- Các lượt Eurostar đầu vướng banner cookie và tiêu đề tuyến mới. Sau khi từ chối cookie tùy chọn trong hồ sơ thử nghiệm và cho bộ đọc nhận hậu tố đúng chiều `(voyage aller)` hoặc `(voyage retour)`, Eurostar Replay ngày 08–10/01/2027 xác nhận **176,00 EUR** với cặp 9300/9395. Accor Replay tiếp theo xác nhận **344,02 EUR**. Eurostar Replay đảo chiều xác nhận **176,00 EUR** với cặp 9489/9316. Accor Replay cuối xác nhận **274,42 EUR**. Chuỗi Eurostar → Accor → Eurostar → Accor đạt, với Guide riêng, 0 Groq và 0 Tavily mỗi lượt. Phí bắt buộc Eurostar vẫn `unverified`. Các tab Eurostar giữ kết quả sau probe.
+- Phạm vi nghiệm thu live là trang tiếng Anh, cơ sở 1937, 1 phòng và 2 người lớn. Các tình huống CAPTCHA, điều hướng sai đích và nối lại Guide được xử lý theo trạng thái. Xem ca kiểm tra bổ sung ngày 24/12 ở cuối mục để biết kết quả mô phỏng và giới hạn bằng chứng live.
+
+**Hồi quy WSL.** 325 kiểm thử offline đạt, loại script API thủ công. Hai Guide v1 giữ nguyên hash qua các lượt Replay đã đo. `git diff --check` đạt. Các lệnh CLI và đầu vào tái lập nằm trong [PLAN_ACCOR.md](PLAN_ACCOR.md).
+
+
+### Kiểm tra bổ sung các ca Accor qua Edge CDP ngày 24/12/2026
+
+Dùng Windows Python trên hồ sơ thử nghiệm Edge và cơ sở 1937, 1 phòng, 2 người lớn, 2 đêm. Tra tự nhiên cho ngày đến 31/12/2026, 07/01/2027 và 31/12/2027 đều cho HTTP 200 và hiển thị giá công khai cùng giá thành viên. Sáu lượt thử bổ sung trong context sạch hết thời gian chờ điều kiện đọc. Các timeout không được tính là bằng chứng hết phòng.
+
+| Ca | Cách tái hiện trong tab Accor thật | Kết quả |
+| --- | --- | --- |
+| Hết phòng | Sau khi tìm kỳ 07–09/01/2027 và xác nhận bộ lọc, thay vùng danh sách phòng trong DOM cục bộ bằng thông báo thử nghiệm `No rooms available.` | Bộ đọc trả `status=sold_out`, `availability=sold_out` |
+| Chỉ có giá thành viên | Chờ giá chi tiết xuất hiện, loại chữ Public rate trong DOM cục bộ, rồi gọi lại bộ đọc | Số phần tử khớp Public rate của phòng mục tiêu giảm từ 4 xuống 0. Bộ đọc trả `member_rate_only` và không xuất báo giá công khai |
+| Guide lệch thứ tự | Trong harness, yêu cầu đặt số khách trước khi mở lịch, giữ các thao tác thật dưới kiểm soát của Controller | Replay Guide v1 trả `repair_needed`, 0 lượt Groq |
+| Repair fail-closed (thư mục Guide tạm) | Groq học lại thứ tự mới trên biểu mẫu mô phỏng lệch thứ tự; khi một trong hai lượt hồi quy gặp lỗi thao tác sớm | Trả `status=repair_regression_failed`, giữ nguyên `guide_version=1`, `v2_published_in_temp=false` |
+| Repair xuất v2 thành công (thư mục Guide tạm) | Sau khi vá đồng bộ Playwright Sync và hydration/visibility, chạy `run_accor_b19(..., mode="repair")` với Groq thật kèm hai lượt hồi quy nối tiếp (bố cục gốc + bố cục mô phỏng drift) | Exit 0, `status=verified`, xuất `workflow_v2.json` trong thư mục tạm sau khi cả hai lượt hồi quy đạt; giữ nguyên `guide_storage/accor/workflow_v1.json` chính thức |
+
+Hai ca về phòng và giá cùng ca lệch thứ tự xác nhận cách code phân loại và khôi phục trên Edge khi điều kiện được tái hiện; các lượt tra tự nhiên chưa gặp Accor tự trả hết phòng, chỉ có giá thành viên hoặc tự đổi thứ tự biểu mẫu.
+
+#### Hoàn tất các bản vá ổn định và nghiệm thu Repair Accor live (do Antigravity thực hiện tiếp nối Codex, ngày 24/12/2026)
+
+1. **Bốn bản vá trong code chính:**
+   - **`src/travel_planner/browser/accor_workflow.py`:** Chuyển khối kiểm tra `repair_regression(proposed)` và `save_accor_guide(proposed, ...)` ra sau khi khối `with BrowserController() as controller:` đã bàn giao (`handoff()`) và đóng phiên CDP. Khắc phục dứt điểm lỗi lồng vòng lặp Playwright Sync trên cùng thread và giải phóng kết nối CDP trước khi chạy hai lượt hồi quy nối tiếp.
+   - **`src/travel_planner/browser/controller.py` & `accor_loop.py`:** Thêm `AccorActionError(code)` gắn mã lỗi cố định theo từng bước và nguyên nhân (`ACCOR_STEP_MISSING`, `ACCOR_CONTROL_COUNT_*`, `ACCOR_ENABLED_TIMEOUT`, `ACCOR_CONTROL_DISABLED`, `ACCOR_CLICK_TIMEOUT`, `ACCOR_DIALOG_NOT_OPEN`, `ACCOR_NAV_TIMEOUT`, `ACCOR_URL_TIMEOUT`, `ACCOR_STATE_MISMATCH`, `ACCOR_CALENDAR_MISSING`, ...) thay cho nhãn chung `ACCOR_ACTION_FAILED`, không ghi URL, DOM hay dữ liệu cá nhân.
+   - **`src/travel_planner/browser/controller.py` (`attach_accor`):** Sau khi `page.goto(..., wait_until="domcontentloaded")` xác nhận HTTP 200 ở chế độ mở tab mới, chờ thêm `wait_for_load_state("load", timeout=6000)` (bỏ qua nếu quá 6 giây do tài nguyên phụ) để JS của biểu mẫu kịp gắn sự kiện trước khi Replay 0 Groq bấm ngay bước đầu tiên.
+   - **`src/travel_planner/browser/controller.py` (`act_accor`, nhánh `party`):** Kiểm tra đồng thời `count() == 1` và `is_visible()` cho nút `Add an adult` / `Remove an adult` (chờ `visible` tối đa 1.000 ms; nếu hộp thoại vẫn chưa mở mới bấm lại `#compo-summary` tối đa đúng 1 lần rồi chờ 1.500 ms, quá hạn trả `ACCOR_DIALOG_NOT_OPEN`), tránh bấm vào nút ẩn trong HTML và tránh vòng lặp bấm toggle đóng/mở liên tục.
+
+2. **Số liệu lượt nghiệm thu Repair live xuất v2 trong thư mục tạm (Edge CDP `http://127.0.0.1:63127`, khách sạn 1937, kỳ `07–09/01/2027`, 2 người lớn, 1 phòng):**
+
+| Pha trong cùng một lệnh `mode="repair"` | Trạng thái & `reason` | Thứ tự thao tác | Groq / Tavily | Thời gian | Tổng giá công khai |
+| --- | --- | --- | --- | ---: | ---: |
+| **Repair (Groq học lại)** | `verified` (`reason=null`), B13 `Tiếp tục trong tab đang mở` | `party → check_in → check_out → submit` (`learned_by="groq"`) | **4** / **0** (1.400 prompt, 243 completion token) | 10,86 s | **274,42 EUR** |
+| **Hồi quy #1 (bố cục gốc)** | `submitted`, `offer_status=verified` (`reason=null`) | `party → check_in → check_out → submit` (`python`) | **0** / **0** | 7,31 s | **274,42 EUR** |
+| **Hồi quy #2 (bố cục mô phỏng drift)** | `submitted`, `offer_status=verified` (`reason=null`) | `party → check_in → check_out → submit` (`python`) | **0** / **0** | 7,42 s | **274,42 EUR** |
+
+   - Sau khi cả hai lượt hồi quy đều trả `(True, True)`, hệ thống xuất `workflow_v2.json` (`version=2`, 4 bước `party → check_in → check_out → submit`) trong thư mục `TemporaryDirectory`; file chính thức `guide_storage/accor/workflow_v1.json` không bị sửa đổi.
+   - Sau các bản vá hydration và `is_visible()`, tổng cộng 5/5 lượt mở tab mới liên tiếp (2 lượt Replay 0 Groq chẩn đoán + 3 pha trong lệnh Repair cuối) đều đạt `reason=null`, không tái hiện `browser_unavailable`. Hạn mức Groq `openai/gpt-oss-20b` còn lại ước tính sau lượt này là **14/100** request trong ngày.
+   - Kiểm thử offline trên WSL sau sửa: `test_browser_accor_workflow.py` + `test_accor_browser.py` đạt **15/15**, bộ `test_browser*.py` có Chromium đạt **96/96**, `git diff --check` sạch. B19 hiện đã hoàn tất phần **Eurostar** và **Accor**, còn **BlaBlaCar Bus** khi hết bị chặn.
+
+## B19 BlaBlaCar Bus — biên bản triển khai và nghiệm thu (24/12/2026)
+
+**Phạm vi.** Hoàn tất B16, B17 và B19 cho BlaBlaCar Bus trên Edge CDP (`http://127.0.0.1:63127`, Windows Python + WSL interop). Kế hoạch chi tiết nằm ở [PLAN_BLABLACAR.md](PLAN_BLABLACAR.md). Mọi lượt dưới đây không dùng Tavily. Groq chỉ dùng ở lượt Learn.
+
+**Kiểm tra truy cập (B17).** Tab mới tới `/bus/routes/bruxelles-1/paris-2` trả HTTP 200, Observe đọc 138 điều khiển, `handoff=none`. Không thấy CAPTCHA hiển thị hay thông báo tạm dừng phiên. Hai iframe chỉ là iframe ẩn.
+
+**Ranh giới Groq và Python.** Groq chỉ chọn thao tác trên biểu mẫu (tuyến, ngày, số khách, tìm) và dừng ngay sau `submit_search`. Đọc `/search`, chọn chuyến, mở `/trip`, đối chiếu giá B12, thử phiên sạch B13 và bàn giao tab đều do Python + Policy làm, 0 Groq ở mọi chế độ. Chiều về luôn chạy lại chuỗi bước chiều đi với 0 Groq.
+
+**Code đã thêm.**
+
+| Thành phần | Vai trò |
+| --- | --- |
+| `browser/blablacar_controls.py` | Locator biểu mẫu, lịch, hộp thoại khách, kiểm tra URL `/search` và `/trip`, làm sạch URL mở lại |
+| `browser/blablacar.py` (mở rộng, giữ tương thích B09–B11) | Phân loại `results`, `sold_out`, `no_matching_carrier`, `no_trips`, `read_error`. Chọn chuyến OUIBUS rẻ nhất, hòa thì theo giờ rồi mã chuyến. Parser trang chi tiết `/trip` |
+| `browser/guide_storage.py` | `BlaBlaCarGuide`, `BlaBlaCarStep`, nạp và lưu Guide có khóa `.lock` |
+| `browser/controller.py` | `attach_blablacar`, chặn điều hướng CDP theo ba pha `/bus` → `/search` → `/trip`, `blablacar_steps`, `act_blablacar`, `read_blablacar_leg` (tải thêm tối đa 3 lần), `probe_blablacar_reopen` |
+| `browser/blablacar_loop.py`, `blablacar_workflow.py` | Vòng lặp biểu mẫu, Learn, Replay, Repair. Lưu Guide và hồi quy Repair chạy sau khi đóng controller |
+| `scripts/run_blablacar_b18.py`, `run_blablacar_b19.py`, `check_edge_cdp.py --check-form blablacar` | CLI |
+
+**Điểm đặc thù đã xử lý.**
+- Ô `accomodation` (quảng cáo chỗ ở) mặc định được tick và nằm ngoài biểu mẫu. Python bỏ tick trước khi tìm kiếm, nếu không trang mở thêm tab đối tác.
+- Giá trên thẻ là tổng cho cả nhóm. Python so thẻ với `/trip` bằng `Decimal`, không nhân thêm số người.
+- Mỗi chiều là một lượt tìm riêng. Tổng khứ hồi bằng giá chiều đi cộng giá chiều về.
+- Ngày 07/01/2027 chỉ có FlixBus và Alsa (29 chuyến, id 2 phần). Kết quả đúng là `no_matching_carrier`.
+- Bến sân bay (Orly, CDG, Beauvais, Charleroi, Brussels Airport) bị loại. Tiêu đề `/trip` sai thành phố (ví dụ Anvers) bị từ chối.
+- Phí chưa có bằng chứng nên `fees = unverified`. Điều kiện đổi và hoàn vé ghi riêng, không cộng vào giá.
+
+**Kết quả live (Edge CDP, ngày 24/12/2026).**
+
+| Lượt | Ngày, tuyến (2 người lớn) | Chiều đi | Chiều về | Tổng nhóm | Groq / Tavily |
+| --- | --- | --- | --- | --- | --- |
+| Kiểm tra form 0 API | Bruxelles → Paris, 27/12 | 50320, 07:20–11:25, 39,98 EUR, khớp thẻ và `/trip` | | | 0 / 0 |
+| Kiểm tra form 0 API | Bruxelles → Paris, 07/01/2027 | `no_matching_carrier`, 29 thẻ khác | | | 0 / 0 |
+| Learn | Bruxelles ⇄ Paris, 27 và 29/12 | 50320, 39,98 EUR | 50321, 11:30–15:15, 39,98 EUR | 79,96 EUR | 5 / 0 (chiều về 0), 2.161 token vào, 374 token ra |
+| Replay đổi ngày | Bruxelles ⇄ Paris, 28 và 30/12/2026 | 1698, 02:15–06:05, 59,98 EUR | 1661, 10:30–14:45, 84,98 EUR | 144,96 EUR | 0 / 0 |
+| Replay đảo chiều | Paris ⇄ Bruxelles, 28 và 30/12 | 51111, 07:35–11:30, 49,98 EUR | 1430, 08:05–12:10, 49,98 EUR | 99,96 EUR | 0 / 0 |
+
+**Điều kiện nghiệm thu Replay.** Antigravity chạy cả hai lượt bằng `env -u GROQ_API_KEY -u TAVILY_API_KEY` với Guide v1. Cả hai đạt `exit 0`, `status: verified`, 0 lượt Groq, 0 lượt Tavily và 0 token. Các mã chuyến trong ba lượt Learn và Replay đều thuộc OUIBUS. Replay đổi ngày ghi `tabs_open: [true, true]`. Các mức giá trong bảng là kết quả tại thời điểm nghiệm thu.
+
+Guide đã lưu: `guide_storage/blablacar/workflow_v1.json`, 5 bước `origin → destination → departure_date → passengers → submit`, SHA-256 `d2a196e13313c8895705fe3496fd41be464f61c71d890076db46f2ae091f4a4f`. Antigravity báo cả ba hash không đổi qua hai lượt Replay. Đối chiếu SHA-256 hiện tại trong repo WSL khớp báo cáo.
+
+| Guide | SHA-256 |
+| --- | --- |
+| `eurostar/workflow_v1.json` | `2a23c57f22185cd516e5016d04297010ff8e26476c237074bc3f0ce79dbab4dc` |
+| `accor/workflow_v1.json` | `46481d57279e26c63d5d50c9a84f4f73a9211239b120fb81bbc8d222ddfbd741` |
+| `blablacar/workflow_v1.json` | `d2a196e13313c8895705fe3496fd41be464f61c71d890076db46f2ae091f4a4f` |
+
+**Mở lại (B13).** Cả hai phiên sạch ở cả ba lượt trên đều nhận HTTP 403. Kết quả là `reopen = unverified`, nhãn bàn giao **Tiếp tục trong tab đang mở**, hai tab chi tiết còn mở. Chưa có bằng chứng để gắn **Đặt vé**.
+
+**Lỗi gặp khi chạy thật và cách sửa.**
+- Calendar dùng mã tháng có số 0 đứng đầu (`e2e-calendar-01-2027`).
+- Số khách phải đếm checkbox trong hộp thoại, không đọc chữ nút khi hộp thoại còn mở.
+- Trong Replay đổi ngày, chuyến rẻ nhất ngày 28/12/2026 ban đầu là `98083` đến Aéroport Paris-Orly (`ORY`). B12 chặn với `destination_station: mismatch`. Bộ đọc `blablacar.py` lọc bến sân bay theo mã `ORY`, `CDG`, `BVA`, `CRL`, `BRU` hoặc nhãn chứa `aéroport` / `airport` trong ca tra bến trung tâm. Ca `98083` được thêm vào `tests/test_blablacar_results.py`. Antigravity báo bộ test đọc kết quả đạt 16/16 sau sửa.
+- Replay đổi ngày từng timeout 2 giây khi click ô `origin` ngay sau khi bỏ tick quảng cáo chỗ ở. Khi kiểm tra Replay đảo chiều, Antigravity tăng timeout click thao tác form không điều hướng trong `controller.py` (`act_blablacar`) từ 2 lên 4 giây để chịu được lúc React render lại dropdown. Lượt chạy lại đảo chiều đạt `verified`.
+
+**Repair.** Ca mô phỏng ẩn nút số khách trên tab thật từng trả `repair_needed` sau 16,28 giây, dùng 0 Groq, 0 Tavily và giữ tab mở. Xem lượt nghiệm thu Repair đầy đủ bên dưới.
+
+**Kiểm thử.** Hồi quy WSL đạt 341/341 test offline sau khi thêm phần BlaBlaCar, rồi thêm một test lọc sân bay. `git diff --check` sạch. Chưa commit.
+
+**Giới hạn còn mở.**
+- Phí đặt vé và số chỗ còn lại vẫn `unverified`.
+- Phiên sạch bị 403 nên chưa kiểm chứng được khả năng khôi phục chuyến bằng link.
+
+### Repair live BlaBlaCar và hồi quy Guide
+
+**Thiết lập.** Edge CDP tại `http://127.0.0.1:63127` qua Windows Python. Ca đạt dùng Bruxelles ⇄ Paris ngày 28–30/12/2026, 2 người lớn. Sao chép Guide v1 vào thư mục tạm. Trên form thật, mô phỏng thay đổi thứ tự bằng cách chỉ cho phép chọn ngày sau khi chọn số khách. Replay v1 ở ca kiểm tra trước trả `repair_needed` với lý do `GUIDE_STEP_UNAVAILABLE` sau 14,05 giây, 0 Groq, 0 Tavily và giữ tab mở.
+
+| Pha | Kết quả | Tổng nhóm | Groq / Tavily |
+| --- | --- | ---: | ---: |
+| Repair khứ hồi | `verified`, cả hai tab mở | 144,96 EUR | 5 / 0 |
+| Replay hồi quy trên form gốc | `verified`, cả hai tab mở | 144,96 EUR | 0 / 0 |
+| Replay hồi quy với thứ tự thao tác mô phỏng | `verified`, cả hai tab mở | 144,96 EUR | 0 / 0 |
+
+**Guide và API.** Groq dùng ở chiều đi với 1.994 token đầu vào và 456 token đầu ra. Chiều về chạy lại bằng Python. Thứ tự mới là `origin → destination → passengers → departure_date → submit`. Hai lượt hồi quy chạy sau khi phiên controller của pha Repair đã đóng. Sau khi cả hai lượt đạt, hệ thống xuất `workflow_v2.json` trong thư mục tạm. Guide v1 chính thức và bản sao giữ nguyên nội dung. Thư mục tạm đã được dọn sau kiểm tra. B20 tiếp tục dùng Guide v1.
+
+**Các lượt trước và chẩn đoán.** Ca 07–09/01/2027 học được thứ tự mới trong 5 lượt Groq nhưng dừng với `no_matching_carrier` khi chỉ có 29 chuyến hãng khác. Một lượt 28–30/12 trước đó dừng ở chiều Paris → Bruxelles với `BLABLACAR_CITY_OPTION_MISSING:origin`. Cả hai lượt đều giữ nguyên v1 và không xuất v2. Hai lượt chẩn đoán một chiều với 0 Groq không tái hiện lỗi. Trong lần Repair đạt và hai lượt hồi quy, log tạm ghi `Paris / France` được bộ lọc chấp nhận sau khoảng 1,6 giây kể từ khi bắt đầu thao tác ở ô điểm đi. Nguyên nhân lỗi cũ vẫn chưa xác định. Log tạm đã được dọn. Nhánh từ chối xuất v2 khi hồi quy thất bại đã đạt kiểm thử offline.
+
+**Trạng thái.** B19 hoàn tất cho cả ba website. B20 còn cần nghiệm thu chuỗi Replay liên hãng. Giới hạn mở lại link, phí và số chỗ nêu trên vẫn giữ nguyên.
+
+### Kế hoạch nghiệm thu B20
+
+- B20 chạy hoàn toàn từ Guide `v1` đã lưu của cả ba hãng, **0 Groq, 0 Tavily**. Các bản `v2` (Repair) không dùng trong B20. `v2` chỉ sinh khi `v1` báo `repair_needed` vì website đổi giao diện.
+- Thứ tự: Eurostar → Accor → BlaBlaCar → Eurostar → BlaBlaCar, dùng `--mode replay`, ngày và tuyến khác lần Learn. Accor dùng `--stay-json` hoặc `--hotel-url` 1937, không chạy lại Research.
+- Chạy replay trong tiến trình không có `GROQ_API_KEY` và `TAVILY_API_KEY`.
+- Mỗi lượt kiểm tra: đúng Guide của hãng, đúng tab, ngày, số khách, dữ liệu mới, hash Guide trước và sau không đổi, tab bàn giao còn mở, dừng trước đặt chỗ và thanh toán.
+- Eurostar lượt 4 phải thử lại B19.5 trong phiên sạch với mã tàu bốn chữ số và hạng Standard cả hai chiều. Accor đối chiếu từ `StayCandidate` đến tổng kỳ ở. BlaBlaCar lượt 5 chứng minh tính độc lập sau Eurostar.
+- Nếu gặp CAPTCHA, 403 hoặc phiên tạm dừng, dừng theo B07 và giữ tab cho người dùng.
+- Ghi vào SPEC.md và PLAN.md: lệnh, đầu vào, kết quả, số lượt API, cách mở lại, can thiệp thủ công. Đánh dấu B08, B10, B13, B14 khi đủ bằng chứng.
+- Repair BlaBlaCar đã đạt. Bắt đầu B20 theo thứ tự trên.
+
+## B20 — Lượt nghiệm thu liên hãng đầu tiên
+
+Chạy tuần tự trên Windows Python + Edge CDP cổng 63127, mỗi hãng bằng CLI B19 với `--mode replay`. Loại `GROQ_API_KEY` và `TAVILY_API_KEY` khỏi môi trường tiến trình. Accor và BlaBlaCar chỉ định `--guide-version 1`. Eurostar tự chọn bản mới nhất, tại thời điểm chạy thư mục chỉ có v1. Không chạy lại Research. Cả ba SHA-256 Guide v1 khớp trước và sau.
+
+| Lượt | Ca, 2 người lớn | Kết quả | Bàn giao và API |
+| --- | --- | --- | --- |
+| 1 · Eurostar | Bruxelles-Midi ⇄ Paris Gare du Nord, 14–16/01/2027 | Exit 1, `attach_failed`. Edge CDP thiếu tab Eurostar phù hợp. | Dừng trước Replay, chưa có báo giá. |
+| 2 · Accor | StayCandidate `src_1`, ibis Paris Gare de Lyon Ledru Rollin 12th (1937), 15–17/01/2027, 1 phòng | Exit 0, `verified`, 313,57 EUR toàn kỳ. Giá thẻ và chi tiết khớp, thuế và phí đã gồm. Địa chỉ B12 vẫn `unverified`. | Tab mở, phiên sạch khôi phục tra cứu. Tiếp tục trong tab đang mở. 0 Groq / 0 Tavily. |
+| 3 · BlaBlaCar | Bruxelles ⇄ Paris, 28–30/12/2026 | Exit 0, `verified`. OUIBUS 1698 (59,98 EUR) và 1661 (84,98 EUR), tổng nhóm 144,96 EUR. Phí `unverified`. | Hai tab khớp và còn mở. Phiên sạch trả 403 ở cả hai chiều. Tiếp tục trong tab đang mở. 0 Groq / 0 Tavily. |
+| 4 · Eurostar | Paris Gare du Nord ⇄ Bruxelles-Midi, 15–17/01/2027 | Exit 1, `repair_needed` ở bước `open_outbound_calendar` với `CONTROL_UNAVAILABLE`, sau khi chọn tuyến và xác nhận khách. | Tab còn mở. Chưa đủ bằng chứng B19.5 cho mã tàu và hạng Standard hai chiều. 0 Groq / 0 Tavily. |
+| 5 · BlaBlaCar | Paris ⇄ Bruxelles, 28–30/12/2026 | Tiến trình treo vài phút và được dừng riêng (exit -1), không có JSON kết quả. | Không đóng tab để cưỡng chế dừng. Tiến trình chạy Replay với khóa API đã bỏ, không có bộ đếm từ JSON để đối chiếu. |
+
+Can thiệp duy nhất trước lượt 4 là mở tab Eurostar `https://www.eurostar.com/fr-fr` trên Edge CDP. Hai lượt Accor và BlaBlaCar hoàn tất liên tiếp với đúng Guide, đầu vào và báo giá mới. **B20 chưa đạt**, chưa xác minh được tính độc lập đủ ba hãng. Cần xử lý bước lịch Eurostar và tìm nguyên nhân lượt 5 treo trước khi chạy lại đủ chuỗi. Giữ Guide v1 và chưa chuyển Task 16.
+
+### B20 — Chạy lại trên hồ sơ Edge mới với log chẩn đoán
+
+Giữ nguyên năm ca và thứ tự của lượt đầu, dùng Guide v1 qua CDP cổng 63127. Bỏ biến Groq/Tavily khỏi môi trường tiến trình. Ghi log kết nối, thao tác và bàn giao, với giới hạn 155 giây mỗi lượt. SHA-256 của cả ba Guide không đổi sau từng lượt. Bộ đếm cả năm lượt đều là 0 Groq và 0 Tavily.
+
+| Lượt | Kết quả |
+| --- | --- |
+| 1 · Eurostar | Trước khi chạy, CDP có 0 tab trang chính Eurostar. Mở đúng 1 tab `/fr-fr`, kết nối thành công. Replay dừng ở `select_origin` với `CONTROL_UNAVAILABLE` và trả `repair_needed`. Tab còn mở. |
+| 2 · Accor | Kết nối thành công. `browser_unavailable` với `ACCOR_COOKIES_PERSISTED:cookies`. Tab còn mở. |
+| 3 · BlaBlaCar | Form chạy xong, `read_blablacar_leg` gặp `BLABLACAR_HTTP_403` và chuyển sang `HANDED_OFF`. Tab còn mở. |
+| 4 · Eurostar | Tìm đúng 1 tab `/fr-fr`, kết nối thành công. Lỗi `select_origin` lặp lại. Chưa tới bước xác minh mã tàu và hạng vé trong phiên sạch. |
+| 5 · BlaBlaCar | `verified`, chuyến 51111 (59,98 EUR) và 1430 (49,98 EUR), tổng nhóm 109,96 EUR. Hai tab khớp và còn mở. Phiên sạch trả HTTP 403 hai chiều nên bàn giao tab hiện tại. |
+
+Lỗi treo BlaBlaCar của lượt trước chưa tái hiện. Mốc ghi stack sau 50 giây ở lượt 5 cho thấy Playwright đang chờ trong một thao tác form chiều về. Thao tác sau đó tiếp tục và cả lượt thoát 0. Mốc này tính từ đầu tiến trình. B20 vẫn mở vì chưa xác minh được tính độc lập đủ ba hãng.
+
+### B20 — Chạy lại sau bản sửa cookie Eurostar và Accor
+
+Chạy đủ năm lượt theo thứ tự trên hồ sơ Edge CDP mới tại cổng 63131. Dùng Guide v1 và chế độ Replay khi đã bỏ cả hai biến API. Mọi lượt ghi 0 Groq, 0 Tavily. SHA-256 của cả ba Guide không đổi sau từng lượt.
+
+| Lượt | Kết quả |
+| --- | --- |
+| 1 · Eurostar, Bruxelles ⇄ Paris 14–16/01/2027 | Exit 0, tàu 9300 và 9329, Standard, tổng nhóm 176,00 EUR. Phiên sạch HTTP 200, bàn giao tab gốc. Phí chưa xác minh. |
+| 2 · Accor 1937, 15–17/01/2027 | Exit 0, xử lý cookie trên hồ sơ mới, xác minh 313,57 EUR cho 1 phòng và 2 người, đã gồm thuế phí. Bàn giao tab gốc. |
+| 3 · BlaBlaCar, Bruxelles ⇄ Paris 28–30/12/2026 | Exit 1, `handoff`. Log `MAIN_DOCUMENT 403 /trip` ghi tại `read_blablacar_leg` chiều đi, sau khi form hoàn tất và bộ đọc đã chọn chuyến từ kết quả. Dừng tại trang chi tiết, giữ tab. Chưa tới phép thử mở lại trong phiên sạch. |
+| 4 · Eurostar, Paris ⇄ Bruxelles 15–17/01/2027 | Exit 0, tàu 9393 và 9320, Standard, tổng nhóm 176,00 EUR. B19.5 trả HTTP 200 trong phiên sạch và bàn giao tab gốc vì không xác minh được khôi phục lựa chọn hai chiều. Phí chưa xác minh. |
+| 5 · BlaBlaCar, Paris ⇄ Bruxelles 28–30/12/2026 | Exit 0, chuyến 51111 (59,98 EUR) và 1430 (49,98 EUR), tổng nhóm 109,96 EUR. Hai lượt mở /trip trên tab gốc đều HTTP 200. Hai phép thử mở lại phiên sạch đều HTTP 403. Hai tab khớp và còn mở. |
+
+B20 đạt 4/5. Chuỗi cho thấy Accor và BlaBlaCar đổi đúng Guide và đầu vào khi chạy xen kẽ với Eurostar. Lượt 4 vẫn chạy được sau khi BlaBlaCar bàn giao ở lượt 3 và lượt 5 xác minh được vé sau Eurostar. Lượt 3 được kiểm tra riêng bên dưới.
+
+## Chốt B20 — nghiệm thu Browser Agent trong phạm vi MVP
+
+**Quyết định của Quý.** Chấp nhận giới hạn HTTP 403 của BlaBlaCar và giữ B07. B20 hoàn tất với 4/5 lượt xác minh thành công trong cùng chuỗi, 1/5 lượt bàn giao đúng khi bị chặn. Lượt 3 chạy riêng sau đó đã xác minh được giá. Kết quả chạy riêng được ghi độc lập để giữ đúng tỷ lệ của chuỗi.
+
+### Đối chiếu lượt 3 và lượt 5
+
+- Trong chuỗi, lượt 3 đã đọc kết quả và chọn chuyến 1698. Trang chi tiết `/trip` trả 403 ở chiều Bruxelles → Paris. Agent dừng, giữ tab và trả `handoff` với lý do `BLABLACAR_HTTP_403`. Lúc kiểm tra lại, tab ghi nhận một lần tải lại HTTP 200. Chưa xác định được nguyên nhân từ chối ban đầu.
+- Lượt 4 Eurostar tiếp tục thành công sau bàn giao. Lượt 5 BlaBlaCar chạy đúng tuyến đảo chiều với các chuyến 51111 và 1430. Cả hai trang chi tiết trên tab gốc trả 200. Hai phép thử mở lại trong phiên sạch trả 403. Các lượt xen kẽ dùng đúng Guide và đầu vào từng hãng, không ghi đè Guide v1.
+- Khi chạy riêng lượt 3, hai trang chi tiết trên tab gốc đều trả 200. Chuyến 1698 ngày 28/12/2026 có giá nhóm 59,98 EUR, chuyến 1661 ngày 30/12/2026 có giá nhóm 84,98 EUR. Tổng khứ hồi 2 người lớn **144,96 EUR**, `verified`, exit 0. Cả hai tab còn mở. Phiên sạch trả 403 cho cả hai link, tiêu đề `blablacar.fr`. Log tạm không thu được thông báo lỗi cụ thể hay mã request. Giả thuyết về cơ chế chống tự động hóa chưa được xác nhận.
+- Lệnh tái lập ca riêng từ Windows Python với Edge CDP đang mở, bỏ hai biến API khỏi tiến trình và dùng Guide v1 như trong chuỗi. Kết quả ghi nhận 0 Groq, 0 Tavily, SHA-256 v1 giữ nguyên.
+
+```powershell
+python -B scripts/run_blablacar_b19.py http://127.0.0.1:63131 --mode replay --guide-version 1 --origin Bruxelles --destination Paris --outbound 2026-12-28 --inbound 2026-12-30 --adults 2
+```
+
+### Quy tắc bàn giao giữ cho Task 16
+
+1. **B07 trên luồng tra cứu chính.** Khi gặp 403, CAPTCHA hiển thị hoặc phiên tạm dừng, dừng thao tác trên phiên bị chặn, ghi lý do và giữ tab cho người dùng. Không tự thử lại, gọi Repair hay gán trạng thái hết vé. Chỉ tiếp tục khi website cho phép và người dùng trả quyền theo B07.
+2. **B13 trong phiên sạch.** Nếu chỉ phép thử mở lại bị 403, ghi `reopen_status = unverified`. Giữ báo giá đã xác minh trên tab gốc. Chỉ hiển thị **Tiếp tục trong tab đang mở** khi tab còn mở và khớp lựa chọn. Không gắn nhãn **Đặt vé** khi thiếu bằng chứng khôi phục.
+3. **Task 16 — Supervisor.** Bắt đầu 16a bằng cách mở rộng TripState tương thích JSON cũ. Tách trạng thái báo giá, mức xác minh phí và khả năng mở lại. Giữ phiên trình duyệt ngoài JSON. Nếu một hãng bàn giao trước khi xác minh giá, giữ kết quả hợp lệ của các hãng khác và phân biệt thiếu giá với giá bằng 0.

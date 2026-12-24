@@ -286,7 +286,11 @@ _DOM_EXTRACTION_JS = r"""() => {
       name: el.getAttribute("name") || "",
       dom_id: el.id || "",
       autocomplete: el.getAttribute("autocomplete") || "",
-      label: isHiddenInput ? "" : labelForElement(el),
+      label: isHiddenInput ? "" : (
+        labelForElement(el) || (location.hostname === "www.eurostar.com"
+          && el.matches('[data-testid="header-bm-tabpanel-trains"] button[data-testid="adult-add"]')
+          ? "Ajouter un adulte" : "")
+      ),
       aria_label: el.getAttribute("aria-label") || "",
       placeholder: el.getAttribute("placeholder") || "",
       value: rawValue,
@@ -306,6 +310,7 @@ _DOM_EXTRACTION_JS = r"""() => {
 
   let hasCaptcha = false;
   for (const frame of document.querySelectorAll("iframe")) {
+    if (isHidden(frame) || !frame.getClientRects().length) continue;
     const src = frame.getAttribute("src") || "";
     const title = frame.getAttribute("title") || "";
     if (CAPTCHA_RE.test(src) || CAPTCHA_RE.test(title)) {
@@ -329,6 +334,9 @@ _DOM_EXTRACTION_JS = r"""() => {
     controls,
     articles,
     has_captcha: hasCaptcha,
+    provider_session_paused: Array.from(document.querySelectorAll("h1, [role=heading]")).some(
+      node => !isHidden(node) && node.textContent.trim() === "Your session is temporarily paused"
+    ),
   };
 }"""
 
@@ -339,6 +347,7 @@ class ObservationBundle:
 
     observation: BrowserObservation
     targets: Mapping[str, ElementTargetMeta]
+    provider_session_paused: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.targets, MappingProxyType):
@@ -897,7 +906,7 @@ def _build_observation_bundle(
         handoff_signals=order_handoff_signals(handoff_signals),
         redacted_field_count=redacted_field_count,
     )
-    return ObservationBundle(observation=observation, targets=targets)
+    return ObservationBundle(observation, targets, bool(raw_snapshot.get("provider_session_paused")))
 
 
 def observe_page(page: "Page", *, tab_id: str, snapshot_id: str) -> ObservationBundle:

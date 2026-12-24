@@ -1,0 +1,43 @@
+{
+  "provider": "blablacar_bus",
+  "version": 2,
+  "search_url": "https://www.blablacar.fr/search",
+  "steps": [
+    "open_search",
+    "read_bus_panel",
+    "verify_route_date_party"
+  ],
+  "inputs": [
+    "origin",
+    "destination",
+    "departure",
+    "adults"
+  ],
+  "transport_type": "BUS",
+  "operator": "OUIBUS",
+  "bus_panel_id": "content-BUS",
+  "trip_path": "/trip",
+  "price_id_prefix": "pricing-",
+  "price_rule": "party_eur_in_same_card",
+  "fixture_labels": {
+    "Điểm đi": [
+      "Điểm đi"
+    ],
+    "Điểm đến": [
+      "Điểm đến"
+    ],
+    "Ngày đi": [
+      "Ngày đi"
+    ],
+    "Ngày về": [
+      "Ngày về"
+    ],
+    "Người lớn": [
+      "Người lớn",
+      "Số người lớn"
+    ],
+    "Tìm chuyến": [
+      "Tìm chuyến"
+    ]
+  }
+}
