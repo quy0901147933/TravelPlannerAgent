@@ -323,3 +323,33 @@ class NormalizeStayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSavedOffers(unittest.TestCase):
+    def test_saved_round_trip_and_handoff(self):
+        from travel_planner.state import TripOffer
+        from travel_planner.pricing import normalize_offer
+
+        offer = TripOffer(offer_id="rail", provider="eurostar", status="verified", items=[
+            dict(scope=scope, details={"adults": 2},
+                 validation=make_validation(amount=price, unit="per_adult", fees=None))
+            for scope, price in (("inbound", "39"), ("outbound", "49"))
+        ])
+        restored = TripOffer.model_validate_json(offer.model_dump_json())
+        result = normalize_offer(restored, adults=2)
+        self.assertEqual(result.amount, Decimal("176"))
+        self.assertEqual(result.fees_status, "unverified")
+        self.assertIsNone(normalize_offer(restored, adults=3).amount)
+        blocked = offer.model_copy(update={"status": "handoff", "items": offer.items[:1]})
+        self.assertIsNone(normalize_offer(blocked, adults=2).amount)
+
+    def test_saved_stay(self):
+        from travel_planner.state import TripOffer
+        from travel_planner.pricing import normalize_offer
+
+        offer = TripOffer(offer_id="hotel", provider="accor", status="verified", items=[
+            dict(scope="stay", details=dict(guests=2, rooms=1, check_in="2027-01-15", check_out="2027-01-17"),
+                 validation=make_validation(amount="313.57", unit="per_stay"))
+        ])
+        self.assertEqual(normalize_offer(offer, adults=2).amount, Decimal("313.57"))
+        self.assertIsNone(normalize_offer(offer, adults=2, rooms=2).amount)

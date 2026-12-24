@@ -8,7 +8,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from travel_planner.browser.validation import CheckStatus, OfferValidation
+from travel_planner.browser.validation import CheckStatus, OfferValidation, StayDetails
+from .state import TripOffer
 
 PriceStatus = Literal["verified", "unverified", "mismatch"]
 _TICKET_UNITS = frozenset({"per_adult", "per_party"})
@@ -31,6 +32,34 @@ class _Component:
     currency: str
     price_status: CheckStatus
     fees_status: CheckStatus
+
+
+def normalize_offer(offer: TripOffer, *, adults: int, rooms: int = 1) -> NormalizedPrice:
+    """Normalize one saved option, keeping partial results out of budget totals."""
+    if offer.status in ("handoff", "error", "unavailable"):
+        return _failed(offer.reason or offer.status, fees_status="unverified")
+    if any(item.validation.quote.availability != "available" for item in offer.items):
+        return _failed("Availability not confirmed", fees_status="unverified")
+    if offer.provider != "accor":
+        if any(item.details.adults != adults for item in offer.items):
+            return _failed("Passenger count differs", status="mismatch", fees_status="unverified")
+        legs = {item.scope: item.validation for item in offer.items}
+        return normalize_ticket(legs.get("outbound"), legs.get("inbound"), adults=adults)
+
+    if not offer.items:
+        return _failed("Missing stay", fees_status="unverified")
+    stay = offer.items[0].details
+    if not isinstance(stay, StayDetails) or any(item.details != stay for item in offer.items):
+        return _failed("Inconsistent stay", status="mismatch", fees_status="unverified")
+    if not stay.check_in or not stay.check_out:
+        return _failed("Missing stay dates", fees_status="unverified")
+    if stay.guests != adults or stay.rooms != rooms:
+        return _failed("Stay occupancy differs", fees_status="unverified")
+    nights = {item.night: item.validation for item in offer.items if item.night is not None}
+    return normalize_stay(
+        stay=None if nights else offer.items[0].validation, nightly=nights or None,
+        check_in=stay.check_in, check_out=stay.check_out, rooms=rooms,
+    )
 
 
 def normalize_ticket(
