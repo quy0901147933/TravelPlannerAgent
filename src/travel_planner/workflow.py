@@ -68,7 +68,7 @@ def answer_travel_question_multistep(client, question: str) -> str:
 
 def run_search_loop(
     client, messages, *, max_searches: int,
-    send_turn=None, format_search_result=None,
+    search=None, send_turn=None, format_search_result=None,
 ) -> str:
     """Run Groq turns with up to the given number of Tavily searches."""
     send_turn = send_turn or send_groq_turn
@@ -88,7 +88,7 @@ def run_search_loop(
             raise ValueError("Groq requested another tool call.")
 
         tool_call, arguments = parse_search_tool_call(reply.tool_calls)
-        tool_content = format_search_result(search_travel_info(**arguments))
+        tool_content = format_search_result((search or search_travel_info)(**arguments))
         messages.extend([
             {
                 "role": "assistant",

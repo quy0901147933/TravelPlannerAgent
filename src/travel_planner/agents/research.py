@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
+from .. import diagnostics, workflow
 from ..integrations.groq_tool_calling import send_groq_turn
 from ..prompts.research import RESEARCH_FINAL_PROMPT, RESEARCH_SYSTEM_PROMPT
 from ..research_models import (
@@ -87,7 +88,7 @@ def _send_research_turn(client, messages, *, allow_tool: bool):
 
 
 def research_trip(
-    client, preferences: TravelPreferences, *, max_searches: int = 2,
+    client, preferences: TravelPreferences, *, max_searches: int = 2, search=None, on_turn=None,
 ) -> ResearchResult:
     if type(max_searches) is not int or not 0 <= max_searches <= 2:
         raise ValueError("max_searches must be an integer from 0 to 2.")
@@ -98,9 +99,16 @@ def research_trip(
         })
 
     sources: dict[str, _SearchSource] = {}
+    search_state = {"index": 0, "max_results": 3}
+
+    def traced_search(**kwargs):
+        search_state["max_results"] = kwargs.get("max_results", 3)
+        runner = search if search is not None else workflow.search_travel_info
+        return runner(**kwargs)
 
     def format_search_result(result):
         payload = json.loads(serialize_search_result(result))
+        traced_results = []
         for entry in payload["results"]:
             source_id = f"src_{len(sources) + 1}"
             entry["source_id"] = source_id
@@ -108,6 +116,12 @@ def research_trip(
                 title=entry["title"], url=entry["url"],
                 searched_at=payload["searched_at"], content=entry["content"],
             )
+            traced_results.append({"source_id": source_id, "url": entry["url"]})
+        search_state["index"] += 1
+        diagnostics.research_search(
+            search_state["index"], payload["query"], search_state["max_results"], len(payload["results"]),
+        )
+        diagnostics.research_sources(search_state["index"], traced_results)
         return json.dumps(payload, ensure_ascii=False)
 
     messages = [
@@ -115,11 +129,13 @@ def research_trip(
         {"role": "user", "content": preferences.model_dump_json()},
     ]
     answer = run_search_loop(
-        client, messages, max_searches=max_searches,
-        send_turn=_send_research_turn,
+        client, messages, max_searches=max_searches, search=traced_search,
+        send_turn=on_turn or _send_research_turn,
         format_search_result=format_search_result,
     )
-    return _parse_candidates(answer, sources, preferences)
+    result = _parse_candidates(answer, sources, preferences)
+    diagnostics.research_selection(result.stays, sources)
+    return result
 
 
 def _parse_candidates(

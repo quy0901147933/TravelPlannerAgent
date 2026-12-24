@@ -1496,9 +1496,24 @@ Bộ đếm Supervisor: **3 Groq, 2 Tavily, 19 bước trình duyệt**. Replay 
 
 `PYTHONPATH=src:.:tests`, loại `test_api.py` vì cần khóa Groq, Chromium dùng thư viện trong `~/.cache/travel-planner-chromium-libs`. **396/396 đạt** trong 62,3 giây. Gồm 23 test pricing, 15 test budget, 5 test repository, 4 test supervisor và 2 test diagnostics.
 
+### 16b.1–16b.2 — Trace Research live 25/12/2026
+
+Giữ nguyên prompt, Tavily không giới hạn domain, và Research vẫn chấp nhận nguồn ngoài Accor. Trace chỉ ghi truy vấn, host, `source_id` và `accor_eligible` theo `extract_accor_hotel()`. Không ghi API key, cookie, prompt hay nội dung trang.
+
+Chạy Research trên WSL, cùng hành trình Bruxelles → Paris, 28–30/12/2026, 2 người lớn, ngân sách 800 €. Kết thúc khoảng 04:21 giờ Việt Nam, khoảng 4,9 giây. **3 Groq, 2 Tavily.**
+
+| Lượt | Truy vấn Groq gửi Tavily | Nguồn trả về | Accor hợp lệ |
+|---|---|---|---|
+| 1 | `Paris hotel 2026-12-28 to 2026-12-31 budget 200 per night 2 adults` | `www.hotels-paris.info`, `hotelmonitor.co.uk`, `www.travelarbitrage.net` | 0/3 |
+| 2 | `Eiffel Tower ticket price December 2026` | `www.francophilesanonymes.com`, `travelpander.com`, `eiffel-tower-paris.com` | 0/3 |
+
+Groq chọn `src_1` và `src_3` làm chỗ ở. Cả hai là bài viết giá/khu vực khách sạn, không phải trang khách sạn Accor. `eligible_accor_count = 0`, `selected_accor_count = 0`, lý do `UNSUPPORTED_STAY_SOURCE`. Dining trống. Attractions giữ Eiffel Tower.
+
+Kết luận cho 16b: lượt này Groq tạo truy vấn khách sạn chung, Tavily không trả Accor, nên Groq không có nguồn Accor để chọn. Research vẫn nhận URL ngoài Accor. Bước lọc nguồn thuộc 16b.3, chưa làm trong lượt này.
+
 ### Việc còn lại trước khi chốt Task 16 và 18
 
-1. Research cần trả URL `all.accor.com` thì 16b mới tra được phòng trên live. Khi Accor lỗi, Research vẫn phải giữ chỗ ăn, điểm chơi và nguồn hợp lệ.
+1. Research cần trả URL `all.accor.com` thì 16b mới tra được phòng trên live. Trace 25/12/2026 cho thấy Groq hỏi khách sạn chung và Tavily không trả Accor. Còn giới hạn nguồn tìm khách sạn và kiểm tra URL bằng Python (16b.3–16b.4). Khi Accor lỗi, Research vẫn phải giữ chỗ ăn, điểm chơi và nguồn hợp lệ.
 2. Chốt 16c: Eurostar và BlaBlaCar đã nối; một hãng 403 vẫn giữ hãng kia. Còn quyết định GTFS trên luồng mặc định cho khớp tiêu chí 0 GTFS, hoặc sửa tiêu chí nếu giữ GTFS.
 3. 16d đã chạy tuần tự, đếm API và lưu SQLite trên live. Còn kiểm tra tiếp tục chuyến đã lưu mà không gọi lại bước xong, và nối tính ngân sách 18b vào kết quả Supervisor.
 4. 18b đã có hàm và test. Còn đưa đơn vị phí `"group"` từ worktree Cursor sang repo chính nếu Eurostar trả phí theo nhóm, rồi gọi hàm này sau khi có đủ giá vé và phòng.

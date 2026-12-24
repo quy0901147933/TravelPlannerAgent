@@ -120,7 +120,7 @@ class ResearchTests(unittest.TestCase):
             "dining": [],
         })
 
-        def finish(_client, _messages, *, max_searches, send_turn, format_search_result):
+        def finish(_client, _messages, *, max_searches, send_turn, format_search_result, search=None):
             format_search_result({
                 "query": "Paris", "searched_at": "2026-12-01T10:00:00Z",
                 "results": [{"title": "Hotel", "url": "https://example.com/hotel", "content": "Hotel"}],
@@ -316,3 +316,62 @@ class ResearchTests(unittest.TestCase):
                         research_trip(client, preferences, max_searches=1)
                 self.assertEqual(create.call_count, groq_calls)
                 self.assertEqual(search.call_count, search_calls)
+
+    def test_traces_record_search_hosts_and_keep_unsupported_stay(self):
+        secret = "SECRET_SNIPPET Relais Du Louvre"
+        payload = {
+            "query": "Paris hotels for 2 adults",
+            "searched_at": "2026-12-25T00:00:00Z",
+            "results": [
+                {
+                    "title": "Relais Du Louvre Hotel Paris",
+                    "url": "https://bedandbreakfast-paris.com/relais-du-louvre-hotel-paris",
+                    "content": secret,
+                },
+                {
+                    "title": "ibis Paris Gare du Nord",
+                    "url": "https://all.accor.com/hotel/1937/index.en.shtml",
+                    "content": "Accor hotel page",
+                },
+                {
+                    "title": "Accor home",
+                    "url": "https://all.accor.com/",
+                    "content": "Accor homepage",
+                },
+            ],
+        }
+        answer = {
+            "stays": [{"name": "Relais Du Louvre Hotel Paris", "source_id": "src_1"}],
+            "attractions": [],
+            "dining": [],
+        }
+        client = Mock()
+        client.chat.completions.create.side_effect = [
+            search_request(), answer_response(content=json.dumps(answer)),
+        ]
+        preferences = Mock()
+        preferences.model_dump_json.return_value = "{}"
+        with patch.object(workflow, "search_travel_info", return_value=payload), self.assertLogs(
+            "travel_planner.diagnostics", level="INFO"
+        ) as logs:
+            result = research_trip(client, preferences, max_searches=1)
+
+        self.assertEqual(str(result.stays[0].source.url), payload["results"][0]["url"])
+        events = [json.loads(record.msg) for record in logs.records]
+        search, sources, selection = events
+        self.assertEqual(search["stage"], "research.search")
+        self.assertEqual(search["query"], "Paris hotels for 2 adults")
+        self.assertEqual(search["max_results"], 3)
+        self.assertEqual(search["result_count"], 3)
+        self.assertEqual(sources["results"], [
+            {"source_id": "src_1", "host": "bedandbreakfast-paris.com", "accor_eligible": False},
+            {"source_id": "src_2", "host": "all.accor.com", "accor_eligible": True},
+            {"source_id": "src_3", "host": "all.accor.com", "accor_eligible": False},
+        ])
+        self.assertEqual(selection["eligible_accor_count"], 1)
+        self.assertEqual(selection["selected_accor_count"], 0)
+        self.assertEqual(selection["reason"], "UNSUPPORTED_STAY_SOURCE")
+        joined = "\n".join(record.msg for record in logs.records)
+        self.assertNotIn(secret, joined)
+        self.assertNotIn("TAVILY_API_KEY", joined)
+        self.assertNotIn("GROQ_API_KEY", joined)
