@@ -1393,3 +1393,13 @@ Mốc thiết kế trước khi triển khai. Đọc cùng phần Chốt B20, Ta
 - `normalize_stay(*, stay, nightly, check_in, check_out, rooms)` nhận một `OfferValidation | None` cho toàn kỳ hoặc mapping ngày → OfferValidation cho từng đêm. `per_stay` đã bao gồm cả kỳ và nhóm. `per_room_night` cộng đủ từng đêm từ check-in đến trước check-out rồi nhân số phòng. Chọn duy nhất một cách tính, từ chối ngày trùng từ bước chuyển dữ liệu.
 - Hai hàm trả `NormalizedPrice(amount, currency, status, fees_status, reason)` do 18a định nghĩa. Dùng Decimal, tiền tệ gốc, trạng thái verified / unverified / mismatch. Thiếu dữ liệu, hết chỗ, sai đơn vị, khác tiền tệ hoặc kiểm tra mismatch thì không xuất tổng xác minh, amount=null và nêu lý do. Chỉ xác minh tổng khi các giá thành phần đã được xác minh. Phí theo dõi riêng, giữ unverified nếu thiếu bằng chứng. Không cộng lại phí đã gồm. 18b xử lý ngân sách.
 - Ca kiểm thử tối thiểu cho 2 người gồm Eurostar (49 + 39) × 2 = 176 EUR, BlaBlaCar 59,98 + 84,98 = 144,96 EUR, Accor 313,57 EUR toàn kỳ, hai đêm khác giá, thiếu chiều về, thiếu đêm, giá 0, sai tiền tệ, hết chỗ và phí chưa xác minh.
+
+### Quyết định tích hợp 16a, 18a và 16a.1
+
+- Lưu nhiều phương án cùng hãng bằng offer_id riêng để Optimizer ghép sau. Mỗi cập nhật thay toàn bộ bản ghi cùng ID, kể cả khi bàn giao phải truyền lại phần đã xác minh. Mỗi phương án vé có tối đa một mục mỗi chiều, mỗi phương án phòng dùng giá toàn kỳ hoặc các đêm riêng biệt.
+- Cho phép đề xuất khi giá đã xác minh và phí chưa rõ. Với ngân sách di chuyển 200 EUR, giao diện hiển thị **Eurostar · 176 € khứ hồi cho 2 người**. Còn dư 24 € theo giá đang hiển thị. Có thể phát sinh thêm phí khi đặt vé. Evaluator giữ cảnh báo cho đến khi xác minh đủ phí.
+- Dùng Supabase ở 16a.1 sau khi kiểm thử TripState. Repository lưu và khôi phục JSON theo chủ chuyến với phân quyền từng người dùng, migration và kiểm thử cách ly. Khi khôi phục cần kiểm tra lại tab trước khi bàn giao B13.
+
+16a dùng StateUpdate và apply_update trong state.py. OfferItem.from_browser loại query và fragment trước khi lưu nguồn. Khi cập nhật, gửi đủ các mục của phương án cần thay. Chuỗi JSON cũ có offers mặc định rỗng.
+
+16a đã đạt 346 test offline toàn dự án, loại test_api.py cần Groq. 18a đạt 21 test riêng trong worktree Cursor, đã tích hợp qua normalize_offer. Supabase là bước 16a.1 tiếp theo.

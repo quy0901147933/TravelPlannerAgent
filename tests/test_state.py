@@ -629,3 +629,81 @@ class TripStateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTripOffers(unittest.TestCase):
+    def setUp(self):
+        from travel_planner.state import TripOffer, OfferItem
+        from travel_planner.browser.validation import TicketDetails, OfferValidation, OfferQuote
+
+        self.state = TripState(preferences=make_preferences())
+        self.item = OfferItem(
+            scope="outbound", details=TicketDetails(trip_id="9300"),
+            validation=OfferValidation(
+                checks={"price": "verified", "fees": "unverified"},
+                quote=OfferQuote(source=make_research_source(), amount=Decimal("0"),
+                                 currency="EUR", unit="per_adult", availability="available"),
+            ),
+        )
+        self.offer = TripOffer(offer_id="a", provider="eurostar", items=[self.item], status="verified")
+
+    def test_old_json_zero_and_missing(self):
+        data = self.state.model_dump(mode="json")
+        del data["offers"]
+        self.assertEqual(TripState.from_saved_json(json.dumps(data)).offers, [])
+        record = self.offer.model_dump(mode="json")
+        record["status"] = "partial"
+        record["items"][0]["validation"]["quote"]["amount"] = None
+        record["items"][0]["validation"]["checks"]["price"] = "unverified"
+        record["offer_id"] = "b"
+        updated = apply_update(self.state, StateUpdate(offers=[self.offer, record]))
+        restored = TripState.from_saved_json(updated.model_dump_json())
+        self.assertEqual(restored, updated)
+        self.assertEqual(restored.offers[0].items[0].validation.quote.amount, Decimal(0))
+        self.assertIsNone(restored.offers[1].items[0].validation.quote.amount)
+        self.assertEqual(apply_update(restored, StateUpdate()).offers, restored.offers)
+
+    def test_handoff_preserves_other_choices(self):
+        from travel_planner.browser.reopen import classify_reopen
+        other = self.offer.model_copy(update={"offer_id": "bus", "provider": "blablacar"})
+        state = apply_update(self.state, StateUpdate(offers=[self.offer, other]))
+        decision = classify_reopen(target="ticket", clean_match="unknown", tab_matches=True, tab_open=True)
+        blocked = other.model_copy(update={"status": "handoff", "reason": "HTTP_403", "reopen": decision})
+        result = apply_update(state, StateUpdate(offers=[blocked]))
+        self.assertEqual(result.offers, [self.offer, blocked])
+        self.assertEqual(state.offers[1].status, "verified")
+        self.assertEqual(TripState.from_saved_json(result.model_dump_json()), result)
+
+    def test_invalid_records(self):
+        with self.assertRaises(ValidationError):
+            StateUpdate(offers=[self.offer, self.offer])
+        for patch in ({"cookie": "private"}, {"provider": "accor"}, {"items": [self.item, self.item]}):
+            with self.assertRaises(ValidationError):
+                StateUpdate(offers=[{**self.offer.model_dump(), **patch}])
+        for url in ("https://example.com/a?token=x", "https://u:p@example.com/"):
+            data = self.offer.model_dump()
+            data["items"][0]["validation"]["quote"]["source"]["url"] = url
+            with self.assertRaises(ValidationError):
+                StateUpdate(offers=[data])
+
+    def test_browser_source_and_nightly_rates(self):
+        from travel_planner.state import OfferItem, TripOffer
+        from travel_planner.browser.validation import StayDetails, OfferValidation
+
+        raw = self.item.validation.model_dump()
+        raw["quote"]["source"]["url"] = "https://example.com/search?session=abc#private"
+        raw["quote"]["unit"] = "per_room_night"
+        validation = OfferValidation(**raw)
+        first = date(2027, 1, 15)
+        stay = StayDetails(check_in=first, check_out=first + timedelta(days=2))
+        def room(night):
+            return OfferItem.from_browser(scope="stay", details=stay, validation=validation, night=night)
+
+        offer = TripOffer(offer_id="room", provider="accor", status="verified",
+                          items=[room(first), room(first + timedelta(days=1))])
+        self.assertNotIn("session", offer.model_dump_json())
+        self.assertIn("session", str(validation.quote.source.url))
+        with self.assertRaises(ValidationError):
+            TripOffer(offer_id="room", provider="accor", status="partial", items=[room(first), room(first)])
+        with self.assertRaises(ValidationError):
+            room(stay.check_out)

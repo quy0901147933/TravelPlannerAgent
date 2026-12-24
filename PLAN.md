@@ -3,7 +3,7 @@
 ## Mở lại dự án
 
 - Repository chính trong Ubuntu WSL 2 là `/home/quy/projects/travel-planner`. Mở thư mục này trong VS Code và dùng Python từ `.venv`.
-- **B20 đã chốt. Tiếp theo là Task 16 — Supervisor**, bắt đầu từ 16a mở rộng TripState. Chuỗi đạt 4/5, lượt 3 chạy riêng đạt. Chấp nhận giới hạn HTTP 403 của BlaBlaCar và giữ bàn giao B07. Xem cuối [SPEC.md](SPEC.md).
+- **B20 đã chốt. Tiếp theo là Task 16 — Supervisor**, Supabase sau 16a. Chuỗi đạt 4/5, lượt 3 chạy riêng đạt. Chấp nhận giới hạn HTTP 403 của BlaBlaCar và giữ bàn giao B07. Xem cuối [SPEC.md](SPEC.md).
 
 - Đầu phiên đọc [rule.md](rule.md), xem `git status --short` và `git log -5 --oneline`. Dùng [README.md](README.md) để xem lệnh chạy và [SPEC.md](SPEC.md), [SPEC_STAGE_2.md](SPEC_STAGE_2.md) để tra cứu các chặng đã làm.
 - Làm từng task. Người học viết, Codex hướng dẫn và review theo nhu cầu. Cuối task cập nhật tiến độ, ghi kết quả kiểm tra offline hoặc live cùng việc còn lại. Commit và push khi được yêu cầu.
@@ -179,7 +179,8 @@ B09 lưu workflow v1 từ ca B08. B11 phát hành v2 sau khi chạy lại trang 
 
 ### Task 16 — Supervisor
 
-- [ ] **16a.** Bổ sung báo giá, mức xác minh và cách mở lại vào TripState. Đọc được JSON cũ, giữ khác biệt giữa chưa chạy, thiếu giá và giá 0. Giữ phiên trình duyệt riêng ngoài JSON.
+- [x] **16a.** Bổ sung báo giá, mức xác minh và cách mở lại vào TripState. Đọc được JSON cũ, giữ khác biệt giữa chưa chạy, thiếu giá và giá 0. Giữ phiên trình duyệt riêng ngoài JSON.
+- [ ] **16a.1.** Supabase (PostgreSQL) cho nhiều người dùng. Thiết kế repository, migration, phân quyền theo chủ chuyến và kiểm thử lưu/khôi phục sau 16a.
 - [ ] **16b.** Nối Research với tra phòng. Khi trình duyệt lỗi, vẫn trả chỗ ăn, chỗ chơi và nguồn hợp lệ.
 - [ ] **16c.** Nối Transport với hai hãng và vé nội thành. Kiểm tra luồng mặc định gọi 0 Tavily tìm vé và 0 GTFS. Giữ đường chạy cũ để kiểm thử. Một hãng lỗi vẫn trả kết quả hãng kia.
 - [ ] **16d.** Supervisor chạy tuần tự, giới hạn chung 6 lượt Tavily mỗi kế hoạch. Theo dõi riêng lượt Groq, bước trình duyệt và thời gian. Thử hết quota và hủy giữa chừng.
@@ -188,7 +189,7 @@ B09 lưu workflow v1 từ ca B08. B11 phát hành v2 sau khi chạy lại trang 
 
 Thứ tự thực hiện 18 → 21a → 17 → 19 → 20 → 21b. Giữ số task theo tài liệu cũ.
 
-- [ ] **18a.** Chuẩn hóa giá vé và phòng cho cả nhóm. Thử giá theo người, theo nhóm, khứ hồi và hai đêm khác giá.
+- [x] **18a.** Chuẩn hóa từng phương án cho cả nhóm, giữ cảnh báo phí chưa rõ. Thử giá theo người, theo nhóm, khứ hồi và hai đêm khác giá.
 - [ ] **18b.** Cộng nội thành, ăn uống, hoạt động và dự phòng 10% trong ngân sách. Phí thẻ đã nằm trong `local_fare.total_cents`. Thử thiếu giá chiều về và giá bằng 0.
 - [ ] **21a.** Ghép vé đi, về và phòng. Loại tổ hợp sai ràng buộc, xếp theo chi phí có thể so sánh. Chỉ tuyên bố rẻ nhất trong tập đã kiểm tra đủ dữ liệu.
 - [ ] **17.** Planner dùng `PLANNER_MODEL` xếp lịch theo giờ đến/về, khu vực và sở thích. Giữ mã ứng viên, nguồn và giá đã chọn.
