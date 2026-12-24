@@ -1375,3 +1375,21 @@ python -B scripts/run_blablacar_b19.py http://127.0.0.1:63131 --mode replay --gu
 1. **B07 trên luồng tra cứu chính.** Khi gặp 403, CAPTCHA hiển thị hoặc phiên tạm dừng, dừng thao tác trên phiên bị chặn, ghi lý do và giữ tab cho người dùng. Không tự thử lại, gọi Repair hay gán trạng thái hết vé. Chỉ tiếp tục khi website cho phép và người dùng trả quyền theo B07.
 2. **B13 trong phiên sạch.** Nếu chỉ phép thử mở lại bị 403, ghi `reopen_status = unverified`. Giữ báo giá đã xác minh trên tab gốc. Chỉ hiển thị **Tiếp tục trong tab đang mở** khi tab còn mở và khớp lựa chọn. Không gắn nhãn **Đặt vé** khi thiếu bằng chứng khôi phục.
 3. **Task 16 — Supervisor.** Bắt đầu 16a bằng cách mở rộng TripState tương thích JSON cũ. Tách trạng thái báo giá, mức xác minh phí và khả năng mở lại. Giữ phiên trình duyệt ngoài JSON. Nếu một hãng bàn giao trước khi xác minh giá, giữ kết quả hợp lệ của các hãng khác và phân biệt thiếu giá với giá bằng 0.
+
+## Hợp đồng báo giá cho Task 16a và 18a
+
+Mốc thiết kế trước khi triển khai. Đọc cùng phần Chốt B20, Task 16 và 18a trong PLAN.md. Dùng lại `OfferValidation`, `OfferQuote`, `OfferFee` trong `browser/validation.py` và `ReopenDecision` trong `browser/reopen.py`.
+
+### 16a — dữ liệu Supervisor lưu vào TripState
+
+- `TripState.offers` là danh sách báo giá, mặc định rỗng khi đọc JSON cũ. `StateUpdate.offers` bị bỏ qua khi không truyền. Khi có dữ liệu, cập nhật theo `offer_id` ổn định trong kế hoạch, giữ kết quả hãng khác. Chưa có bản ghi cho yêu cầu nghĩa là chưa chạy.
+- Mỗi bản ghi có `offer_id`, `provider` (eurostar, blablacar, accor), `status` (verified, partial, handoff, unavailable, error), `reason` tùy chọn, `items`, `reopen` tùy chọn và `reopen_status` (verified, search_verified, unverified). B07 giữ phần đã xác minh khi chiều còn lại bị chặn. Chỉ lưu URL nguồn đã làm sạch, thời điểm tra và quyết định mở lại. Tab, cookie, khóa và phiên CDP nằm ngoài JSON.
+- Mỗi phần tử `items` có `scope` (outbound, inbound, stay), `details` tương ứng TicketDetails hoặc StayDetails và `validation: OfferValidation`. Giá theo đêm dùng thêm `night` là ngày bắt đầu đêm đó. Giữ nguyên nguồn, đơn vị, tiền tệ, tình trạng chỗ và từng kiểm tra B12. Giá đã xác minh có thể đi kèm phí hoặc địa chỉ chưa xác minh. Thiếu giá dùng null, số 0 là giá hợp lệ.
+
+### 18a — giao diện tính giá độc lập cho Cursor
+
+- Chỉ sở hữu `src/travel_planner/pricing.py` và `tests/test_pricing.py`. Python thuần, test offline. Codex phụ trách state, chuyển dữ liệu, Supervisor, tích hợp và tài liệu chung. Không phụ thuộc model mới của 16a.
+- `normalize_ticket(outbound, inbound, *, adults)` nhận hai `OfferValidation | None` của cùng phương án. `per_adult` nhân số người đúng một lần, `per_party` giữ nguyên. Cộng hai chiều cùng tiền tệ sau khi chuẩn hóa.
+- `normalize_stay(*, stay, nightly, check_in, check_out, rooms)` nhận một `OfferValidation | None` cho toàn kỳ hoặc mapping ngày → OfferValidation cho từng đêm. `per_stay` đã bao gồm cả kỳ và nhóm. `per_room_night` cộng đủ từng đêm từ check-in đến trước check-out rồi nhân số phòng. Chọn duy nhất một cách tính, từ chối ngày trùng từ bước chuyển dữ liệu.
+- Hai hàm trả `NormalizedPrice(amount, currency, status, fees_status, reason)` do 18a định nghĩa. Dùng Decimal, tiền tệ gốc, trạng thái verified / unverified / mismatch. Thiếu dữ liệu, hết chỗ, sai đơn vị, khác tiền tệ hoặc kiểm tra mismatch thì không xuất tổng xác minh, amount=null và nêu lý do. Chỉ xác minh tổng khi các giá thành phần đã được xác minh. Phí theo dõi riêng, giữ unverified nếu thiếu bằng chứng. Không cộng lại phí đã gồm. 18b xử lý ngân sách.
+- Ca kiểm thử tối thiểu cho 2 người gồm Eurostar (49 + 39) × 2 = 176 EUR, BlaBlaCar 59,98 + 84,98 = 144,96 EUR, Accor 313,57 EUR toàn kỳ, hai đêm khác giá, thiếu chiều về, thiếu đêm, giá 0, sai tiền tệ, hết chỗ và phí chưa xác minh.
