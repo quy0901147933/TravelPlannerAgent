@@ -3,7 +3,7 @@
 ## Mở lại dự án
 
 - Repository chính trong Ubuntu WSL 2 là `/home/quy/projects/travel-planner`. Mở thư mục này trong VS Code và dùng Python từ `.venv`.
-- **B20 đã chốt. Tiếp theo là Task 16 — Supervisor**, Supabase sau 16a. Chuỗi đạt 4/5, lượt 3 chạy riêng đạt. Chấp nhận giới hạn HTTP 403 của BlaBlaCar và giữ bàn giao B07. Xem cuối [SPEC.md](SPEC.md).
+- **B20, 16a, 18a và 16a.1 đã xong. 16b–16d và 18b đã có code, chưa nghiệm thu đủ.** Codex làm Task 16 trên repo chính, Cursor làm Task 18 trên worktree `travel-planner-pricing`. Dùng SQLite local, hoãn Supabase đến giai đoạn nhiều người dùng. Dự phòng 10% ngân sách ban đầu của nhóm. Lượt Supervisor live 25/12/2026 đã chạy Research, vé nội thành, Eurostar và BlaBlaCar; Accor chưa tra được vì URL Research không thuộc `all.accor.com`; BlaBlaCar gặp HTTP 403 và bàn giao B07. Xem cuối [SPEC.md](SPEC.md).
 
 - Đầu phiên đọc [rule.md](rule.md), xem `git status --short` và `git log -5 --oneline`. Dùng [README.md](README.md) để xem lệnh chạy và [SPEC.md](SPEC.md), [SPEC_STAGE_2.md](SPEC_STAGE_2.md) để tra cứu các chặng đã làm.
 - Làm từng task. Người học viết, Codex hướng dẫn và review theo nhu cầu. Cuối task cập nhật tiến độ, ghi kết quả kiểm tra offline hoặc live cùng việc còn lại. Commit và push khi được yêu cầu.
@@ -171,8 +171,8 @@ B09 lưu workflow v1 từ ca B08. B11 phát hành v2 sau khi chạy lại trang 
 | 10 ✅ | Groq thực hiện một chu trình model → tool → model; có kiểm tra tên và tham số tool. |
 | 11 ✅ | Mở rộng workflow Python thành vòng lặp có giới hạn; dùng `TOOL_MODEL`. Tái sử dụng hợp đồng tìm kiếm hiện có (`max_results` 1–5, mặc định 3). Dừng khi có câu trả lời, hết lượt hoặc lỗi cần báo. |
 | 12 ✅ | Test offline bằng mock cho nhiều lượt, trả lời trực tiếp, tool lỗi, tham số sai và hết lượt. |
-| 13 | Đã có Research và kiểm tra nguồn. Còn nối tra phòng qua trình duyệt ở B15 và 16b. |
-| 14 | Đã có GTFS, giá tuyến tham khảo và vé nội thành. Còn đổi luồng mặc định ở 16c. |
+| 13 | Đã có Research và kiểm tra nguồn. Supervisor đã gọi Accor từ chỗ ở Research. Lượt live 25/12/2026 trả URL ngoài `all.accor.com` nên chưa có giá phòng. |
+| 14 | Đã có GTFS, giá tuyến tham khảo và vé nội thành. Supervisor gọi Eurostar, BlaBlaCar và `local_fare` với 0 Tavily tìm vé. Luồng mặc định vẫn chạy GTFS. |
 | 15 ✅ | TripState và test offline đã có. Mở rộng tương thích ở 16a. |
 
 ## Sau B20 — tích hợp và nghiệm thu
@@ -180,17 +180,21 @@ B09 lưu workflow v1 từ ca B08. B11 phát hành v2 sau khi chạy lại trang 
 ### Task 16 — Supervisor
 
 - [x] **16a.** Bổ sung báo giá, mức xác minh và cách mở lại vào TripState. Đọc được JSON cũ, giữ khác biệt giữa chưa chạy, thiếu giá và giá 0. Giữ phiên trình duyệt riêng ngoài JSON.
-- [ ] **16a.1.** Supabase (PostgreSQL) cho nhiều người dùng. Thiết kế repository, migration, phân quyền theo chủ chuyến và kiểm thử lưu/khôi phục sau 16a.
+- [x] **16a.1.** TripRepository dùng SQLite local cho một người, lưu và khôi phục TripState, kiểm tra revision khi sửa hoặc xóa. Khi nối Supervisor ở 16d, gọi checkpoint sau mỗi bước quan trọng.
 - [ ] **16b.** Nối Research với tra phòng. Khi trình duyệt lỗi, vẫn trả chỗ ăn, chỗ chơi và nguồn hợp lệ.
+  - Đã nối trong `supervisor.py` và `providers.py`. Replay Accor dùng Guide v1. Thiếu `room_count` thì mặc định 1 phòng. Live 25/12/2026 Research trả chỗ ở ngoài Accor nên bước Accor dừng `ValueError` trước khi mở tab. Còn lọc hoặc ưu tiên URL `all.accor.com` trước khi chốt 16b.
 - [ ] **16c.** Nối Transport với hai hãng và vé nội thành. Kiểm tra luồng mặc định gọi 0 Tavily tìm vé và 0 GTFS. Giữ đường chạy cũ để kiểm thử. Một hãng lỗi vẫn trả kết quả hãng kia.
+  - Đã nối Eurostar, BlaBlaCar và `local_fare`. Live cùng ngày: Eurostar `partial` vì phí chưa xác minh, 82 € và 95 € mỗi người; BlaBlaCar HTTP 403 chiều đi, bàn giao B07, giữ kết quả Eurostar; nội thành ước tính 34,60 €. Transport dùng `max_searches=0` nên 0 Tavily tìm vé. GTFS vẫn chạy, 64 chuyến đi / 59 chuyến về. Còn chốt 0 GTFS hoặc sửa tiêu chí này.
 - [ ] **16d.** Supervisor chạy tuần tự, giới hạn chung 6 lượt Tavily mỗi kế hoạch. Theo dõi riêng lượt Groq, bước trình duyệt và thời gian. Thử hết quota và hủy giữa chừng.
+  - Đã có `run_trip()`, checkpoint SQLite, `completed_steps`, đếm Groq / Tavily / bước trình duyệt / thời gian. Live 25/12/2026 dùng 3 Groq, 2 Tavily, 19 bước trình duyệt. Còn kiểm tra tiếp tục chuyến đã lưu và hết quota trên live.
 
 ### Task 17–21 — Tính tiền trước khi lập lịch
 
 Thứ tự thực hiện 18 → 21a → 17 → 19 → 20 → 21b. Giữ số task theo tài liệu cũ.
 
 - [x] **18a.** Chuẩn hóa từng phương án cho cả nhóm, giữ cảnh báo phí chưa rõ. Thử giá theo người, theo nhóm, khứ hồi và hai đêm khác giá.
-- [ ] **18b.** Cộng nội thành, ăn uống, hoạt động và dự phòng 10% trong ngân sách. Phí thẻ đã nằm trong `local_fare.total_cents`. Thử thiếu giá chiều về và giá bằng 0.
+- [ ] **18b.** Cộng nội thành, ăn uống, hoạt động và dự phòng 10% ngân sách ban đầu của nhóm. Phí thẻ đã nằm trong `local_fare.total_cents`. Thử thiếu giá chiều về và giá bằng 0. Khi chỉ còn phí chưa rõ, giữ giá hiển thị, cảnh báo phí và để ngân sách chưa xác nhận.
+  - Cursor đã viết `budget.py` và 15 test trên worktree. Bản repo chính đã tích hợp để chạy test. Còn đồng bộ đơn vị phí `"group"` từ worktree, rồi gọi hàm này từ Supervisor khi đã có giá vé và phòng.
 - [ ] **21a.** Ghép vé đi, về và phòng. Loại tổ hợp sai ràng buộc, xếp theo chi phí có thể so sánh. Chỉ tuyên bố rẻ nhất trong tập đã kiểm tra đủ dữ liệu.
 - [ ] **17.** Planner dùng `PLANNER_MODEL` xếp lịch theo giờ đến/về, khu vực và sở thích. Giữ mã ứng viên, nguồn và giá đã chọn.
 - [ ] **19.** Evaluator tính lại tổng theo lịch thật, kiểm tra ngày, trùng giờ, di chuyển và ngân sách. Phân biệt vi phạm với thiếu bằng chứng.

@@ -1398,8 +1398,109 @@ Mốc thiết kế trước khi triển khai. Đọc cùng phần Chốt B20, Ta
 
 - Lưu nhiều phương án cùng hãng bằng offer_id riêng để Optimizer ghép sau. Mỗi cập nhật thay toàn bộ bản ghi cùng ID, kể cả khi bàn giao phải truyền lại phần đã xác minh. Mỗi phương án vé có tối đa một mục mỗi chiều, mỗi phương án phòng dùng giá toàn kỳ hoặc các đêm riêng biệt.
 - Cho phép đề xuất khi giá đã xác minh và phí chưa rõ. Với ngân sách di chuyển 200 EUR, giao diện hiển thị **Eurostar · 176 € khứ hồi cho 2 người**. Còn dư 24 € theo giá đang hiển thị. Có thể phát sinh thêm phí khi đặt vé. Evaluator giữ cảnh báo cho đến khi xác minh đủ phí.
-- Dùng Supabase ở 16a.1 sau khi kiểm thử TripState. Repository lưu và khôi phục JSON theo chủ chuyến với phân quyền từng người dùng, migration và kiểm thử cách ly. Khi khôi phục cần kiểm tra lại tab trước khi bàn giao B13.
+- Dùng SQLite local ở 16a.1. Hoãn Supabase tới giai đoạn nhiều người dùng. Khi khôi phục cần kiểm tra lại tab trước khi bàn giao B13.
 
 16a dùng StateUpdate và apply_update trong state.py. OfferItem.from_browser loại query và fragment trước khi lưu nguồn. Khi cập nhật, gửi đủ các mục của phương án cần thay. Chuỗi JSON cũ có offers mặc định rỗng.
 
-16a đã đạt 346 test offline toàn dự án, loại test_api.py cần Groq. 18a đạt 21 test riêng trong worktree Cursor, đã tích hợp qua normalize_offer. Supabase là bước 16a.1 tiếp theo.
+16a đã đạt 346 test offline toàn dự án, loại test_api.py cần Groq. 18a đạt 21 test riêng trong worktree Cursor, đã tích hợp qua normalize_offer.
+
+### 16a.1 — Lưu chuyến đi cục bộ bằng SQLite
+
+- Một người dùng trong WSL. TripRepository mặc định tạo `~/.local/share/travel-planner/trips.sqlite3` khi khởi tạo lần đầu. File nằm ngoài Git, không mã hóa. Chỉ lưu dữ liệu chuyến đi, không đưa cookie, token, khóa API, thông tin CDP hay log thô vào TripState.
+- Bảng trips lưu UUID, revision, JSON TripState và thời điểm tạo/cập nhật UTC. PRAGMA user_version quản lý phiên bản database, hiện là 1. Sao lưu khi đóng kết nối trước khi nâng cấp. Từ chối mở phiên bản mới hơn.
+- create_trip tạo revision 1. list_trips trả ID theo lần cập nhật gần nhất. get_trip đọc qua TripState.from_saved_json, tương thích dữ liệu cũ thiếu offers. update_trip thay toàn bộ trạng thái. Khi Supervisor chạy ở 16d, gọi checkpoint với StateUpdate sau mỗi bước quan trọng và dùng SavedTrip vừa trả về cho bước sau. Lỗi một hãng vẫn giữ kết quả hãng khác.
+- update_trip và delete_trip kiểm tra ID và revision trong cùng câu SQL. Nếu gặp RevisionConflict, đọc lại và đối chiếu trước khi ghi tiếp. Không tự ghi đè.
+- Khi đọc lại, báo giá là bằng chứng tại thời điểm thu thập. Kiểm tra giá trước khi coi là giá hiện tại. Đặt reopen_status về unverified và bỏ quyết định current_tab. Chỉ bàn giao B13 sau khi kiểm tra lại phiên thực tế.
+
+### Hướng mở rộng Supabase khi cần nhiều tài khoản hoặc đồng bộ thiết bị
+
+- Giữ giao diện repository và thêm triển khai PostgreSQL. Dùng Supabase Auth, ban đầu email và mật khẩu, có thể thêm Google OAuth. Dùng publishable key và phiên người dùng. Không cấp service_role cho ứng dụng khách.
+- Migration tạo trips với UUID, owner_id tham chiếu auth.users, state JSONB, schema_version cho JSON, revision và timestamps UTC. Bật RLS cho từng thao tác, đối chiếu auth.uid() với owner_id cả khi đọc và ghi, chặn đổi chủ và truy cập ẩn danh.
+- Chỉ chuyển chuyến local khi người dùng chọn tài khoản đích. Giữ bản sao SQLite để phục hồi, đối chiếu ID, số chuyến và báo giá sau nhập. Kiểm thử hai tài khoản, người chưa đăng nhập và ghi đồng thời. Chỉ tách offers hoặc itineraries khi có nhu cầu truy vấn riêng.
+
+## Task 16 và 18 — làm song song sau B20
+
+Sau khi chốt B20, Quý giao Codex làm Task 16 trên repo chính `/home/quy/projects/travel-planner` và Cursor làm Task 18 trên worktree `/home/quy/projects/travel-planner-pricing`. Hai bên dùng chung hợp đồng `OfferValidation` → `NormalizedPrice`. SQLite local thay Supabase ở 16a.1. Chi tiết lộ trình nằm trong [PLAN_TASK_16_18.md](PLAN_TASK_16_18.md). Mã 16b–16d, 18b và các bản sửa live hiện còn trên thư mục làm việc, chưa commit.
+
+### Phân công đã chốt
+
+| Việc | Phụ trách | Phạm vi file |
+|---|---|---|
+| 16a TripState, 16a.1 SQLite, 16b–16d Supervisor, tài liệu chung | Codex cùng Quý | `state.py`, `trip_repository.py`, `supervisor.py`, `providers.py`, `diagnostics.py`, test tích hợp, `PLAN.md`, `SPEC.md` |
+| 18a chuẩn hóa giá, 18b ngân sách | Cursor | `pricing.py`, `test_pricing.py`, rồi `budget.py`, `test_budget.py` trên worktree riêng |
+| Review, tích hợp, hồi quy | Codex | Ghép 18a vào `main`, đối chiếu 18b với dữ liệu 16a |
+
+Quyết định đi kèm: lưu nhiều phương án cùng hãng; vẫn đề xuất khi giá đã xác minh mà phí chưa rõ, kèm cảnh báo; dự phòng bằng **10% ngân sách ban đầu của cả nhóm**.
+
+### 16a, 18a và 16a.1 — đã commit trên `main`
+
+- **16a** (`7c3909c`): `TripState.offers` lưu nhiều `TripOffer`, cập nhật theo `offer_id`, giữ kết quả hãng khác khi một hãng bàn giao. JSON cũ thiếu `offers` đọc được. Phân biệt chưa chạy, thiếu giá và giá 0.
+- **18a** (`1f4a9e2`, merge `908f37a`): Cursor viết `normalize_ticket`, `normalize_stay` và `NormalizedPrice`. Codex thêm `normalize_offer` (`56d31ee`) để tính trực tiếp từ báo giá đã lưu, kiểm tra số khách, số phòng và tình trạng chỗ.
+- **16a.1**: `TripRepository` SQLite local, revision khi sửa hoặc xóa. Khi đọc lại, bỏ `current_tab` và đặt `reopen_status` về `unverified`. Ý tưởng Supabase giữ ở mục trên cho giai đoạn nhiều tài khoản.
+
+### 18b — tính ngân sách một phương án
+
+Cursor triển khai `calculate_option_budget` trên `cursor/task18b`. Hàm nhận một vé và một phòng đã chọn, số người, số phòng, ngân sách nhóm, `local_fare`, ăn uống và hoạt động. Dùng lại `normalize_offer`. Đổi `local_fare.total_cents` sang EUR đúng một lần. Cộng phí bắt buộc đã biết và chưa gồm đúng một lần. Dự phòng 10% ngân sách ban đầu.
+
+Ví dụ nghiệm thu: ngân sách 500 €, chi 446 €, dự phòng 50 €, còn 4 €. Vừa đủ khi tổng gồm dự phòng bằng 500 €. Vượt 0,01 € khi tổng là 500,01 €. Thiếu chiều về, giá “từ”, hoặc phí chưa rõ thì giữ tổng phần đã biết và để ngân sách **chưa xác nhận**. Hoạt động 0 € vẫn hợp lệ.
+
+Khi chỉ còn phí chưa xác minh, vẫn giữ giá hiển thị và cảnh báo: **“{Hãng} · Chưa xác minh đầy đủ các khoản phí. Có thể phát sinh thêm phí khi đặt vé/phòng.”** `within_budget` để trống cho đến khi đủ bằng chứng phí.
+
+Bản trên repo chính đã có 15 test `test_budget.py`. Worktree Cursor còn thêm đơn vị phí `"group"` để cộng phí Eurostar đúng một lần. Repo chính chưa có đơn vị này. Supervisor chưa gọi `calculate_option_budget`. Giao diện cảnh báo thuộc Task 23b.
+
+### 16b–16d — Supervisor đã nối, chưa nghiệm thu đủ
+
+`run_trip()` tạo hoặc mở chuyến SQLite rồi gọi `supervise()`. Thứ tự: Research, Accor theo từng chỗ ở, vé nội thành, Eurostar, BlaBlaCar. Replay dùng Guide v1. Research tối đa 2 lượt Tavily trong hạn mức chung 6. Transport gọi `find_transport(..., max_searches=0)` nên không dùng Tavily tìm vé. `TripState` theo dõi `completed_steps`, `groq_calls`, `browser_steps`, `elapsed_seconds` và `searches_used`. Mỗi bước quan trọng ghi SQLite. Bước đã xong không chạy lại khi tiếp tục. Hủy giữa chừng lưu phần đã có.
+
+Khi Accor, Eurostar hoặc BlaBlaCar trả `handoff`, Supervisor giữ offer đó và đi tiếp hãng khác. Accor dừng các chỗ ở còn lại sau lần bàn giao đầu. Adapter Replay:
+
+- Accor nhận URL chỗ ở từ Research, mặc định 1 phòng khi Research thiếu `room_count`, chỉ nhận URL `all.accor.com`.
+- Eurostar tự mở tab riêng mỗi lần chạy (`new_tab=True`) vì `attach_provider()` trước đó đòi đúng một tab `/fr-fr` có sẵn.
+- BlaBlaCar đổi `brussels` thành `Bruxelles` khi cần.
+
+Windows chạy Supervisor qua Edge CDP `http://127.0.0.1:<port>`. WSL không tới được loopback Windows. Khi Supervisor chạy trên Windows, Tavily đi qua `tavily_bridge.search_in_wsl`: WSL gọi Tavily, trả JSON `SearchResponse`, Windows đọc lại. Cách này sửa lỗi chuyển `SearchResponse` thành từng `tuple` rồi gọi `model_dump()`.
+
+Logging JSON lâu dài nằm ở `diagnostics.py`: vị trí exception đã lọc, lý do bàn giao, kết quả B12 từng chiều, tiêu chí còn chặn `partial`. Ảnh Accor chỉ ghi khi đặt `ACCOR_DIAG_DIR`. Ảnh Eurostar khi lỗi chỉ ghi khi đặt `EUROSTAR_ERROR_SCREENSHOT=1`.
+
+Luồng mặc định **vẫn gọi GTFS** trong `find_transport`. Tiêu chí 16c “0 GTFS” chưa đạt trên code hiện tại. Task 14 trong PLAN.md vẫn ghi GTFS sẽ tắt ở luồng chính.
+
+### Sửa live trong lúc nối Supervisor
+
+Các lượt dưới đây chạy Guide v1, Replay 0 Groq / 0 Tavily trừ khi ghi khác. SHA-256 Guide v1 giữ nguyên: Accor `46481d57…d741`, Eurostar `2a23c57f…b4dc`, BlaBlaCar `d2a196e1…4a4f`.
+
+**Eurostar `partial`.** Workflow trả `verified` khi tổng khứ hồi khớp. Supervisor đòi mọi mục B12 `verified`. Cả hai chiều thường còn `fees = unverified`, nên offer thành `partial`. Quý chốt giữ `partial` trong trường hợp này, vẫn đề xuất giá hiển thị và cảnh báo phí. Live Bruxelles ⇄ Paris 28–30/12/2026 từng ra 82 € + 95 € mỗi người, và các lượt khác 354 € cho 2 người tùy ngày tra.
+
+**Eurostar tab.** Lần Supervisor đầu dừng `RuntimeError` vì Edge có 0 tab khớp `/fr-fr`. Sau khi tự mở tab, một lượt dừng `CONTROL_UNAVAILABLE` ở bước 2. Năm lượt live sau đó đều qua 12 bước. Nguyên nhân `CONTROL_UNAVAILABLE` chưa tái hiện nên chưa kết luận. Log thao tác và ảnh lỗi đã thêm để lần sau bắt được.
+
+**Accor form và tóm tắt.** `wait_for_load_state("load", timeout=6000)` đã có từ B19. Ở cửa sổ khoảng 760 px, Accor giấu `#booking-form` sau nút `#booking-trigger` (“See rates”). Controller nay bấm nút đó khi form chưa hiện hoặc bị ẩn, tối đa một lần mỗi bước đang chờ. Cookie từ chối được chờ biến mất tối đa 3 giây. Trên giao diện hẹp, tóm tắt đọc ngày/tháng trên thanh tìm kiếm compact, đối chiếu năm qua URL, rồi kiểm tra số đêm, số khách và 1 phòng. Ba lượt live sau bản sửa đều tới B12. Hai lượt có log B12 ghi tên Research “Hotel de 3 estrellas ALL” lệch tên trang **ibis Paris Gare du Nord TGV**, nên offer vẫn `partial`.
+
+**BlaBlaCar.** HTTP 403 trên `/trip` vẫn xảy ra không đều, đúng giới hạn đã chấp nhận ở B20. Khi 403, dừng và bàn giao B07, giữ tab, không thử lại, không Repair, không gán hết vé. Một lượt Supervisor trước đó workflow hai chiều `verified` nhưng B12 còn `unverified`; log mới ghi `blocking_checks`. Lượt live 25/12/2026 02:50 giờ Việt Nam gặp `BLABLACAR_HTTP_403` ở chiều đi sau 7 bước, offer `handoff`, chưa có giá.
+
+**Groq HTTP 400 và Accor `browser_unavailable`.** Một lượt Research nhận HTTP 400 tại `chat.completions.create()`, trước khi Python đọc JSON. Lượt sau Groq trả thành công. Nội dung 400 lần đó không được lưu nên chưa chốt nguyên nhân. `browser_unavailable` cũ cũng thiếu thông báo Playwright gốc. Các lượt Accor sau đó cho thấy thiếu form do nút “See rates”, không phải do chờ `load` quá ngắn.
+
+### Lượt Supervisor live 25/12/2026
+
+Chạy Windows Python, Edge CDP `http://127.0.0.1:9222`, Guide v1 Replay. Hành trình Bruxelles → Paris, 28–30/12/2026, 2 người lớn, ngân sách 800 €. Research dùng Groq và Tavily. Kết thúc khoảng 02:50 giờ Việt Nam, khoảng 82 giây. Guide v1 không đổi.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Research | **3 Groq, 2 Tavily.** Chỗ ở *Relais Du Louvre Hotel Paris*, URL `https://bedandbreakfast-paris.com/relais-du-louvre-hotel-paris`. Điểm đến *Louvre Museum*. Ẩm thực trống, lý do không có ứng viên kèm nguồn. Chỗ ở thiếu ngày, số phòng, số khách và giá. |
+| Accor | `accor-0` ghi `ValueError` trước khi mở tab. URL Research không thuộc `all.accor.com`. Supervisor đi tiếp các bước sau. |
+| Vé nội thành | GTFS 64 chuyến đi / 59 chuyến về. `local_fare` ước tính **34,60 €**, gồm phí hỗ trợ 4,00 €. Giả định 2 lượt metro/người/ngày, vùng 1. |
+| Eurostar | Workflow `verified`, Supervisor `partial` vì phí chưa xác minh. Đi 28/12 tàu 9300 lúc 06:03, **82,00 €/người**. Về 30/12 tàu 9303 lúc 06:22, **95,00 €/người**. Tab kết quả còn mở. |
+| BlaBlaCar | HTTP 403 chiều đi, `BLABLACAR_HTTP_403`, 7 bước. Bàn giao B07, offer `handoff`, chưa có giá. Tab trip Bruxelles → Paris 28/12 còn mở. |
+
+Bộ đếm Supervisor: **3 Groq, 2 Tavily, 19 bước trình duyệt**. Replay trình duyệt không gọi thêm Groq. Chưa tính tổng chuyến vì thiếu giá phòng và giá BlaBlaCar. SQLite lưu đủ `research`, `accor-0`, `local`, `eurostar`, `blablacar`.
+
+### Kiểm thử offline tại thời điểm ghi
+
+`PYTHONPATH=src:.:tests`, loại `test_api.py` vì cần khóa Groq, Chromium dùng thư viện trong `~/.cache/travel-planner-chromium-libs`. **396/396 đạt** trong 62,3 giây. Gồm 23 test pricing, 15 test budget, 5 test repository, 4 test supervisor và 2 test diagnostics.
+
+### Việc còn lại trước khi chốt Task 16 và 18
+
+1. Research cần trả URL `all.accor.com` thì 16b mới tra được phòng trên live. Khi Accor lỗi, Research vẫn phải giữ chỗ ăn, điểm chơi và nguồn hợp lệ.
+2. Chốt 16c: Eurostar và BlaBlaCar đã nối; một hãng 403 vẫn giữ hãng kia. Còn quyết định GTFS trên luồng mặc định cho khớp tiêu chí 0 GTFS, hoặc sửa tiêu chí nếu giữ GTFS.
+3. 16d đã chạy tuần tự, đếm API và lưu SQLite trên live. Còn kiểm tra tiếp tục chuyến đã lưu mà không gọi lại bước xong, và nối tính ngân sách 18b vào kết quả Supervisor.
+4. 18b đã có hàm và test. Còn đưa đơn vị phí `"group"` từ worktree Cursor sang repo chính nếu Eurostar trả phí theo nhóm, rồi gọi hàm này sau khi có đủ giá vé và phòng.
+5. Accor live vẫn có thể `partial` khi tên Research lệch tên trang. Phí Eurostar và BlaBlaCar thường còn `unverified`.
+6. Sau khi các mục trên đạt, cập nhật PLAN.md đánh dấu 16b–16d và 18b, rồi chuyển sang **21a**.
